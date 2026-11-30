@@ -26,7 +26,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.gson.JsonObject
 import kotlinx.coroutines.launch
 import pt.ipca.g15.campuscarpool.CampusCarpoolApplication
-import pt.ipca.g15.campuscarpool.data.remote.ComunidadeApi
 import pt.ipca.g15.campuscarpool.data.remote.ErrosApi
 import pt.ipca.g15.campuscarpool.di.AppContainer
 import pt.ipca.g15.campuscarpool.domain.model.Resultado
@@ -49,11 +48,11 @@ fun corpo(vararg valores: Pair<String, Any?>): JsonObject = JsonObject().apply {
         }
     }
 }
-open class ComunidadeVm(
-    val app: AppContainer? = null,
-    val api: ComunidadeApi = requireNotNull(app).comunidadeApi,
-    val utilizadorId: () -> String? = { app?.sessao?.estado?.value?.utilizadorId }
-) : ViewModel() {
+
+// Base dos ecrãs da comunidade: recebe o contentor da aplicação, que os testes substituem.
+open class ComunidadeVm(val app: AppContainer) : ViewModel() {
+    val api = app.comunidadeApi
+    val utilizadorId: () -> String? = { app.sessao.estado.value?.utilizadorId }
     var ocupado by mutableStateOf(false)
         private set
     var erro by mutableStateOf("")

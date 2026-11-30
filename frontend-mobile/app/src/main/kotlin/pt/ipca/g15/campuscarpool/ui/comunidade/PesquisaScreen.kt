@@ -21,12 +21,8 @@ import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
-import pt.ipca.g15.campuscarpool.data.remote.ComunidadeApi
 import pt.ipca.g15.campuscarpool.di.AppContainer
-class PesquisaVm(
-    app: AppContainer? = null,
-    api: ComunidadeApi = requireNotNull(app).comunidadeApi
-) : ComunidadeVm(app, api) {
+class PesquisaVm(app: AppContainer) : ComunidadeVm(app) {
     var viagens by mutableStateOf(emptyList<JsonObject>())
     var detalhe by mutableStateOf<JsonObject?>(null)
     var rota by mutableStateOf<JsonObject?>(null)
@@ -67,7 +63,7 @@ class PesquisaVm(
 }
 
 @Composable fun PesquisaScreen(vm: PesquisaVm = obterVm { PesquisaVm(it) }) {
-    val sessaoAtual = vm.app?.sessao?.estado?.collectAsStateWithLifecycle()?.value
+    val sessaoAtual by vm.app.sessao.estado.collectAsStateWithLifecycle()
     var origem by rememberSaveable { mutableStateOf("") }
     var destino by rememberSaveable { mutableStateOf("") }
     var data by rememberSaveable { mutableStateOf("") }

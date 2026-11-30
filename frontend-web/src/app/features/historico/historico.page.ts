@@ -145,7 +145,7 @@ export class HistoricoPage extends PedidoEstado {
       );
     } else
       this.executar(this.pesquisa.detalhe(v.id), (d) =>
-        this.pessoas.set([{ id: d.condutorId, nome: d.condutor.nome }]),
+        this.pessoas.set([{ id: d.condutorId, nome: d.condutor?.nome ?? 'Condutor' }]),
       );
   }
   avaliar() {
