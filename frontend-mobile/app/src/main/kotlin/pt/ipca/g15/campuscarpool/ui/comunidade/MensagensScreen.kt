@@ -51,8 +51,14 @@ class MensagensVm(app: AppContainer) : ComunidadeVm(app) {
     }
 }
 
-@Composable fun MensagensScreen(inicial: String? = null) {
-    val vm: MensagensVm = obterVm { MensagensVm(it) }
+@Composable fun MensagensScreen(
+    inicial: String? = null,
+    vm: MensagensVm = obterVm {
+        MensagensVm(
+            it
+        )
+    }
+) {
     val sessaoAtual by vm.app.sessao.estado.collectAsStateWithLifecycle()
     var conteudo by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(inicial) {
@@ -124,8 +130,15 @@ class AvisosVm(app: AppContainer) : ComunidadeVm(app) {
     }
 }
 
-@Composable fun AvisosScreen(id: String, condutor: Boolean) {
-    val vm: AvisosVm = obterVm { AvisosVm(it) }
+@Composable fun AvisosScreen(
+    id: String,
+    condutor: Boolean,
+    vm: AvisosVm = obterVm {
+        AvisosVm(
+            it
+        )
+    }
+) {
     var conteudo by rememberSaveable(id) { mutableStateOf("") }
     LaunchedEffect(id) { vm.carregar(id) }
     Text("Avisos da viagem", style = MaterialTheme.typography.headlineSmall)

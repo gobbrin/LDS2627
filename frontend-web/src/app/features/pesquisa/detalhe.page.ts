@@ -74,7 +74,9 @@ import { DetalheViagem, PesquisaApi, RotaDaViagem, textoClassificacao } from './
       <p><a [routerLink]="['/participacoes', id]">Pedir ou gerir participação</a></p>
       <p>
         <a [routerLink]="['/avisos', id]">Avisos da viagem</a> ·
-        <a routerLink="/mensagens" [queryParams]="{ destinatario: v.condutorId }">Contactar condutor</a>
+        <a routerLink="/mensagens" [queryParams]="{ destinatario: v.condutorId }"
+          >Contactar condutor</a
+        >
       </p>
     }
   </section>`,

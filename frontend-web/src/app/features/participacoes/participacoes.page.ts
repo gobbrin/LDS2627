@@ -8,7 +8,7 @@ import { forkJoin } from 'rxjs';
 import { ApiClient } from '../../core/api-client';
 import { SessaoService } from '../../core/sessao.service';
 import { PedidoEstado, DataPortugalPipe } from '../../shared/pedido-estado';
-import { Detalhe, PesquisaApi } from '../pesquisa/pesquisa-api';
+import { DetalheViagem, PesquisaApi } from '../pesquisa/pesquisa-api';
 interface Pedido {
   id: string;
   viagemId: string;
@@ -120,7 +120,7 @@ export class ParticipacoesPage extends PedidoEstado {
   private readonly pesquisa = inject(PesquisaApi);
   private readonly sessao = inject(SessaoService);
   readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id');
-  readonly viagem = signal<Detalhe | null>(null);
+  readonly viagem = signal<DetalheViagem | null>(null);
   readonly meus = signal<Pedido[]>([]);
   readonly pendentes = signal<Pedido[]>([]);
   readonly aceites = signal<Pedido[]>([]);

@@ -31,8 +31,7 @@ class NotificacoesVm(app: AppContainer) : ComunidadeVm(app) {
     }
 }
 
-@Composable fun NotificacoesScreen() {
-    val vm: NotificacoesVm = obterVm { NotificacoesVm(it) }
+@Composable fun NotificacoesScreen(vm: NotificacoesVm = obterVm { NotificacoesVm(it) }) {
     var mensagem by remember { mutableStateOf("") }
     val permissao =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
