@@ -1,0 +1,24 @@
+[
+  {
+    "id": 44181777615,
+    "name": "CampusCarpool Backend CI",
+    "head_branch": "fix/i112-corrigir-melhorar-backend",
+    "head_sha": "b3a3486a32983abe7c9b62a59cc5332d69e99bad",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-11-17T21:37:37Z",
+    "updated_at": "2026-11-17T22:06:29Z",
+    "html_url": "https://github.com/gobbrin/LDS2627/actions/runs/44181777615"
+  },
+  {
+    "id": 44074194976,
+    "name": "CampusCarpool Backend CI",
+    "head_branch": "fix/i112-corrigir-melhorar-backend",
+    "head_sha": "f465b8ce312d57ead11af2954a4f32e2f1b79332",
+    "status": "completed",
+    "conclusion": "failure",
+    "created_at": "2026-11-17T11:27:34Z",
+    "updated_at": "2026-11-17T11:53:31Z",
+    "html_url": "https://github.com/gobbrin/LDS2627/actions/runs/44074194976"
+  }
+]
