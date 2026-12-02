@@ -27,7 +27,9 @@ object ApiFactory {
         }
         return url
     }
-    fun criar(url: HttpUrl, sessao: SessaoManager): ApiService {
+    fun criar(url: HttpUrl, sessao: SessaoManager): ApiService =
+        criarServico(url, sessao, ApiService::class.java)
+    fun <T> criarServico(url: HttpUrl, sessao: SessaoManager, tipo: Class<T>): T {
         val client = OkHttpClient.Builder().connectTimeout(
             15,
             TimeUnit.SECONDS
@@ -40,7 +42,7 @@ object ApiFactory {
             url
         ).client(
             client
-        ).addConverterFactory(GsonConverterFactory.create()).build().create(ApiService::class.java)
+        ).addConverterFactory(GsonConverterFactory.create()).build().create(tipo)
     }
 }
 internal fun pertenceApi(url: HttpUrl, base: HttpUrl) = url.scheme == base.scheme &&
