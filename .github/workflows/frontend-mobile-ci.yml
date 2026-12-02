@@ -1,14 +1,7 @@
 name: CampusCarpool Frontend Mobile CI
 
 on:
-  push:
-    paths:
-      - 'frontend-mobile/**'
-      - '.github/workflows/frontend-mobile-ci.yml'
-  pull_request:
-    paths:
-      - 'frontend-mobile/**'
-      - '.github/workflows/frontend-mobile-ci.yml'
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -36,7 +29,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: i077-frontend-mobile-${{ github.sha }}
+          name: m4-frontend-mobile-${{ github.sha }}
           path: |
             frontend-mobile/core/build/reports
             frontend-mobile/app/build/reports
