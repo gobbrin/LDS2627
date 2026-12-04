@@ -12,7 +12,6 @@ import { RESPOSTAS_API } from '../../../testing/respostas-api';
 import { descricaoDoFoco, simularMolduraDaAplicacao } from '../../../testing/acessibilidade';
 import { formatarPartida } from '../../shared/datas';
 import { INTERVALO_CONSULTA_MS, MAX_RESUMO_MENSAGEM } from './mensagens.page';
-import { PRAZO_RESPOSTA_COMUNICACAO_MS } from './comunicacao-api.service';
 
 /**
  * Alinhamento das mensagens (I074) ao contrato da I112: conversas paginadas, conversa por
@@ -35,6 +34,12 @@ describe('Mensagens alinhadas ao contrato da I112', () => {
     conteudo: `Mensagem ${n}`,
     enviadoEm: '2026-11-20T10:00:00Z',
   });
+  /** Página de teste com uma mensagem por segundo, da mais antiga para a mais recente. */
+  const paginaDeMensagens = (inicio: number, fim: number) =>
+    Array.from({ length: fim - inicio + 1 }, (_, i) => ({
+      ...mensagem(inicio + i),
+      enviadoEm: new Date(Date.UTC(2026, 10, 20, 10, 0, inicio + i)).toISOString(),
+    }));
   // Segunda conversa, para os testes que mudam de conversa a meio de um pedido (RC25-02).
   const ana = '44444444-4444-4444-8444-444444444444';
   const conversaAna = (r: HttpRequest<unknown>) => r.url === base + '/mensagens/conversa/' + ana;
@@ -107,38 +112,35 @@ describe('Mensagens alinhadas ao contrato da I112', () => {
     return encontrado;
   }
 
-  it('aceita resumos legados sem id e data da última mensagem', async () => {
-    const { harness, raiz } = await abrir('/mensagens');
-    http.expectOne(conversas).flush([
-      {
-        outroUtilizadorId: outro,
-        outroUtilizadorNome: 'Rui',
-        ultimaMensagem: 'Olá da versão anterior',
-      },
-    ]);
-    harness.detectChanges();
-    const entrada = botao(raiz, 'Rui');
-    expect(entrada.textContent).toContain('Olá da versão anterior');
-    expect(entrada.textContent).toContain('Data indisponível');
-  });
-
-  it('recusa a conversa com a própria conta sem enviar pedidos de perfil ou mensagens', async () => {
+  it('recusa consultar e enviar mensagens para a própria conta (ST-WEB-F005-03, caso C)', async () => {
     TestBed.inject(SessaoService).iniciar({
       accessToken: `a.${btoa(JSON.stringify({ sub: outro, exp: Math.floor(Date.now() / 1000) + 3600 }))}.c`,
       expiresIn: 3600,
     });
     const { harness, raiz } = await abrir('/mensagens?destinatario=' + outro);
-    http.expectOne(conversas).flush({ pagina: 1, tamanho: 20, total: 0, conversas: [] });
+    http.expectOne(conversas).flush(paginaComDuas('m-1'));
     harness.detectChanges();
-    expect(raiz.textContent).toContain('Não podes consultar uma conversa contigo próprio.');
-    const campo = raiz.querySelector('textarea')!;
+    expect(raiz.querySelector('[role="alert"]')?.textContent).toContain(
+      'Não podes consultar uma conversa contigo próprio.',
+    );
+
+    const campo = raiz.querySelector<HTMLTextAreaElement>('#texto-mensagem')!;
     campo.value = 'Olá';
     campo.dispatchEvent(new Event('input'));
     harness.detectChanges();
     botao(raiz, 'Enviar mensagem').click();
     harness.detectChanges();
-    expect(raiz.textContent).toContain('Não podes enviar mensagens para ti próprio.');
+    expect(raiz.querySelector('[role="alert"]')?.textContent).toContain(
+      'Não podes enviar mensagens para ti próprio.',
+    );
+    expect(raiz.querySelector('article')).toBeNull();
     http.expectNone(base + '/mensagens');
+
+    await harness.navigateByUrl('/mensagens');
+    botao(raiz, 'Rui').click();
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/mensagens');
+    expect(raiz.querySelector('textarea')).toBeNull();
     http.expectNone(conversa);
     http.expectNone(base + '/utilizadores/' + outro);
   });
@@ -166,42 +168,6 @@ describe('Mensagens alinhadas ao contrato da I112', () => {
     const entrada = botao(raiz, 'Rui').textContent ?? '';
     expect(entrada).toContain('Rui · ' + formatarPartida('2026-11-20T10:00:00Z'));
     expect(entrada).toContain('Olá');
-  });
-
-  it('normaliza o array legado e termina o estado de carregamento', async () => {
-    const { harness, raiz } = await abrir('/mensagens');
-    http.expectOne(conversas).flush([
-      {
-        outroUtilizadorId: outro,
-        outroUtilizadorNome: 'Rui',
-        ultimaMensagemId: 'm-1',
-        ultimaMensagem: 'Olá',
-        ultimaMensagemEm: '2026-11-20T10:00:00Z',
-      },
-    ]);
-    harness.detectChanges();
-    expect(raiz.textContent).toContain('Rui');
-    expect(raiz.textContent).not.toContain('A carregar as conversas…');
-    expect(raiz.textContent).not.toContain('Sem conversas.');
-  });
-
-  it('termina o carregamento com erro recuperável se a API das conversas ficar pendente', async () => {
-    jasmine.clock().install();
-    try {
-      const { harness, raiz } = await abrir('/mensagens');
-      const pedido = http.expectOne(conversas);
-
-      jasmine.clock().tick(PRAZO_RESPOSTA_COMUNICACAO_MS);
-      harness.detectChanges();
-
-      expect(pedido.cancelled).toBeTrue();
-      expect(raiz.textContent).toContain(
-        'O servidor demorou demasiado a responder. Verifica a ligação e tenta novamente.',
-      );
-      expect(raiz.textContent).not.toContain('A carregar as conversas…');
-    } finally {
-      jasmine.clock().uninstall();
-    }
   });
 
   it('a lista mostra a data da última mensagem e corta o texto longo (RC25-D1, RC25-03)', async () => {
@@ -280,11 +246,10 @@ describe('Mensagens alinhadas ao contrato da I112', () => {
     botao(raiz, 'Ana').click();
     http.expectOne(conversaAna).flush([mensagemDaAna]);
     harness.detectChanges();
-    await Promise.resolve(); // O NgModel escreve no textarea na microtarefa seguinte.
-    const novoCampo = raiz.querySelector('textarea')!;
-    expect(novoCampo.value).toBe('');
-    novoCampo.value = 'Rascunho para a Ana';
-    novoCampo.dispatchEvent(new Event('input'));
+    await harness.fixture.whenStable();
+    expect(campo.value).toBe('');
+    campo.value = 'Rascunho para a Ana';
+    campo.dispatchEvent(new Event('input'));
     envio.flush({ ...mensagem(2, eu), conteudo: 'Para o Rui' });
     harness.detectChanges();
 
@@ -292,7 +257,19 @@ describe('Mensagens alinhadas ao contrato da I112', () => {
     const textos = [...raiz.querySelectorAll('article p')].map((p) => p.textContent?.trim());
     expect(textos).toEqual(['Olá da Ana']);
     expect(raiz.textContent).not.toContain('Para o Rui');
-    expect(novoCampo.value).toBe('Rascunho para a Ana');
+    expect(campo.value).toBe('Rascunho para a Ana');
+
+    botao(raiz, 'Rui').click();
+    http.expectOne(conversa).flush([mensagem(1), mensagem(2, eu)]);
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    expect(campo.value).toBe('');
+
+    botao(raiz, 'Ana').click();
+    http.expectOne(conversaAna).flush([mensagemDaAna]);
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    expect(campo.value).toBe('Rascunho para a Ana');
   });
 
   it('abre a conversa pela ligação, 50 de cada vez, e carrega as anteriores com antesDe', async () => {
@@ -307,11 +284,21 @@ describe('Mensagens alinhadas ao contrato da I112', () => {
     harness.detectChanges();
     expect(raiz.querySelector('h2')?.textContent).toContain('Rui');
 
+    const artigo = raiz.querySelector('article')!;
+    const limitesAntes = new DOMRect(0, 40, 100, 100);
+    spyOn(artigo, 'getBoundingClientRect').and.returnValues(
+      limitesAntes,
+      limitesAntes,
+      new DOMRect(0, 140, 100, 100),
+    );
+    const deslocar = spyOn(window, 'scrollBy');
     botao(raiz, 'Mensagens anteriores').click();
     const anteriores = http.expectOne(conversa);
     expect(anteriores.request.params.get('antesDe')).toBe('m-51');
     anteriores.flush([mensagem(1)]);
     harness.detectChanges();
+    await harness.fixture.whenStable();
+    expect(deslocar).toHaveBeenCalledWith(0, 100);
     expect(raiz.querySelectorAll('article').length).toBe(51);
     expect(raiz.querySelector('article')?.textContent).toContain('Mensagem 1');
     expect(raiz.textContent).not.toContain('Mensagens anteriores');
@@ -427,25 +414,27 @@ describe('Mensagens alinhadas ao contrato da I112', () => {
     // A API corta os zeros finais: .12 é anterior a .1234567, mas o texto diria o contrário.
     const curta = { ...mensagem(1), enviadoEm: '2026-11-20T10:00:00.12Z' };
     const longa = { ...mensagem(2), enviadoEm: '2026-11-20T10:00:00.1234567Z' };
-    http.expectOne(conversa).flush([longa, curta]);
+    const quaseIgual = { ...mensagem(3, eu), enviadoEm: '2026-11-20T10:00:00.1234Z' };
+    http.expectOne(conversa).flush([curta, longa]);
     http.expectOne(base + '/utilizadores/' + outro).flush({ id: outro, nome: 'Rui' });
     http.expectOne(conversas).flush({ total: 0, pagina: 1, tamanho: 20, conversas: [] });
     harness.detectChanges();
 
-    // O envio junta a mensagem nova e reordena a lista toda.
+    // O envio é anterior à m-2 por uma fração menor que um milissegundo.
     const campo = raiz.querySelector<HTMLTextAreaElement>('textarea')!;
     campo.value = 'Mensagem 3';
     campo.dispatchEvent(new Event('input'));
     harness.detectChanges();
     botao(raiz, 'Enviar mensagem').click();
-    const m3 = { ...mensagem(3, eu), enviadoEm: '2026-11-20T10:00:01Z' };
-    http.expectOne(base + '/mensagens').flush(m3);
-    http.expectOne(conversa).flush([longa, curta, m3]);
+    http.expectOne(base + '/mensagens').flush(quaseIgual);
+    harness.detectChanges();
+    const textos = () => [...raiz.querySelectorAll('article p')].map((p) => p.textContent?.trim());
+    expect(textos()).toEqual(['Mensagem 1', 'Mensagem 3', 'Mensagem 2']);
+    http.expectOne(conversa).flush([curta, quaseIgual, longa]);
     http.expectOne(conversas).flush({ total: 0, pagina: 1, tamanho: 20, conversas: [] });
     harness.detectChanges();
 
-    const textos = [...raiz.querySelectorAll('article p')].map((p) => p.textContent?.trim());
-    expect(textos).toEqual(['Mensagem 1', 'Mensagem 2', 'Mensagem 3']);
+    expect(textos()).toEqual(['Mensagem 1', 'Mensagem 3', 'Mensagem 2']);
   });
 
   it('a consulta periódica pede as recentes da conversa aberta que não está na página vista', async () => {
@@ -530,61 +519,121 @@ describe('Mensagens alinhadas ao contrato da I112', () => {
     expect(raiz.textContent).toContain('Olá da Ana');
   });
 
-  it('recentes cheias e sem nenhuma das mostradas recuperam as páginas intermédias conservando o histórico (RC25-11)', async () => {
+  it('ao voltar à mesma conversa ignora as respostas da primeira abertura', async () => {
+    const url = '/mensagens?destinatario=';
+    const perfil = base + '/utilizadores/' + outro;
+    const { harness, raiz } = await abrir(url + outro);
+    const primeiraLeitura = http.expectOne(conversa);
+    const primeiroPerfil = http.expectOne(perfil);
+    http.expectOne(conversas).flush(paginaComDuas('m-1'));
+
+    await harness.navigateByUrl(url + ana);
+    http.expectOne(conversaAna).flush([mensagemDaAna]);
+    http.expectOne(base + '/utilizadores/' + ana).flush({ id: ana, nome: 'Ana' });
+    await harness.navigateByUrl(url + outro);
+    http.expectOne(conversa).flush([mensagem(2)]);
+    http.expectOne(perfil).flush({ id: outro, nome: 'Rui' });
+    primeiraLeitura.flush([mensagem(1)]);
+    primeiroPerfil.flush({ id: outro, nome: 'Nome anterior' });
+    harness.detectChanges();
+
+    expect(raiz.querySelector('h2')?.textContent?.trim()).toBe('Rui');
+    expect([...raiz.querySelectorAll('article p')].map((p) => p.textContent?.trim())).toEqual([
+      'Mensagem 2',
+    ]);
+  });
+
+  it('recentes cheias recuperam as páginas intermédias e conservam as anteriores já lidas (RC25-11)', async () => {
     jasmine.clock().install();
     try {
       const { harness, raiz } = await abrir('/mensagens?destinatario=' + outro);
-      http.expectOne(conversa).flush([mensagem(1)]);
+      const abertura = http.expectOne(conversa);
+      http.expectOne(conversas).flush(paginaComDuas('m-51'));
+      http.expectNone(conversa); // A lista chegou antes da abertura e não provoca outra leitura.
+      abertura.flush(paginaDeMensagens(2, 51));
       http.expectOne(base + '/utilizadores/' + outro).flush({ id: outro, nome: 'Rui' });
-      http.expectOne(conversas).flush(paginaComDuas('m-1'));
       harness.detectChanges();
-      // Entretanto chegaram mais de 50: a consulta vê outra última mensagem.
+      botao(raiz, 'Mensagens anteriores').click();
+      const maisAntigas = http.expectOne(conversa);
+      expect(maisAntigas.request.params.get('antesDe')).toBe('m-2');
+      maisAntigas.flush(paginaDeMensagens(1, 1));
+
       jasmine.clock().tick(INTERVALO_CONSULTA_MS);
-      http.expectOne(conversas).flush(paginaComDuas('m-200'));
-      const pagina = (inicio: number, tamanho: number) =>
-        Array.from({ length: tamanho }, (_, i) => ({
-          ...mensagem(inicio + i),
-          enviadoEm: new Date(Date.UTC(2026, 10, 21, 10, 0, inicio + i)).toISOString(),
-        }));
-      http.expectOne(conversa).flush(pagina(151, 50));
-      for (const inicio of [101, 51, 1]) {
+      http.expectOne(conversas).flush(paginaComDuas('m-160'));
+      http.expectOne(conversa).flush(paginaDeMensagens(111, 160));
+      for (const inicio of [61, 11]) {
         const pedido = http.expectOne(conversa);
         expect(pedido.request.params.get('antesDe')).toBe('m-' + (inicio + 50));
-        pedido.flush(pagina(inicio, 50));
+        pedido.flush(paginaDeMensagens(inicio, inicio + 49));
       }
       harness.detectChanges();
-      const textos = Array.from(raiz.querySelectorAll('article p'), (p) => p.textContent?.trim());
-      expect(textos).toEqual(Array.from({ length: 200 }, (_, i) => 'Mensagem ' + (i + 1)));
+      const textos = [...raiz.querySelectorAll('article p')].map((p) => p.textContent?.trim());
+      expect(textos).toEqual(Array.from({ length: 160 }, (_, i) => 'Mensagem ' + (i + 1)));
       expect(raiz.textContent).not.toContain('Mensagens anteriores');
     } finally {
       jasmine.clock().uninstall();
     }
   });
 
-  it('uma conversa inicialmente vazia conserva o histórico numa falha intermédia e volta a pedir o cursor', async () => {
+  it('uma conversa inicialmente vazia repete a leitura após uma falha intermédia', async () => {
     jasmine.clock().install();
     try {
       const { harness, raiz } = await abrir('/mensagens?destinatario=' + outro);
       http.expectOne(conversa).flush([]);
       http.expectOne(base + '/utilizadores/' + outro).flush({ id: outro, nome: 'Rui' });
       http.expectOne(conversas).flush({ pagina: 1, tamanho: 20, total: 0, conversas: [] });
-      const janela = Array.from({ length: 50 }, (_, i) => mensagem(11 + i));
+
       jasmine.clock().tick(INTERVALO_CONSULTA_MS);
       http.expectOne(conversas).flush(paginaComDuas('m-60'));
-      http.expectOne(conversa).flush(janela);
-      http
-        .expectOne(conversa)
-        .flush({ erro: 'Indisponível' }, { status: 503, statusText: 'Indisponível' });
+      http.expectOne(conversa).flush(paginaDeMensagens(11, 60));
+      const falha = http.expectOne(conversa);
+      expect(falha.request.params.get('antesDe')).toBe('m-11');
+      falha.flush({ erro: 'Indisponível' }, { status: 503, statusText: 'Indisponível' });
       harness.detectChanges();
       expect(raiz.querySelectorAll('article').length).toBe(0);
+
       jasmine.clock().tick(INTERVALO_CONSULTA_MS);
       http.expectOne(conversas).flush(paginaComDuas('m-60'));
-      http.expectOne(conversa).flush(janela);
-      const anterior = http.expectOne(conversa);
-      expect(anterior.request.params.get('antesDe')).toBe('m-11');
-      anterior.flush(Array.from({ length: 10 }, (_, i) => mensagem(i + 1)));
+      http.expectOne(conversa).flush(paginaDeMensagens(11, 60));
+      const pedido = http.expectOne(conversa);
+      expect(pedido.request.params.get('antesDe')).toBe('m-11');
+      pedido.flush(paginaDeMensagens(1, 10));
       harness.detectChanges();
-      expect(Array.from(raiz.querySelectorAll('article p'), (t) => t.textContent?.trim())).toEqual(
+      expect([...raiz.querySelectorAll('article p')].map((p) => p.textContent?.trim())).toEqual(
+        Array.from({ length: 60 }, (_, i) => 'Mensagem ' + (i + 1)),
+      );
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
+
+  it('depois de enviar retoma a leitura desde a última mensagem confirmada pela API', async () => {
+    jasmine.clock().install();
+    try {
+      const { harness, raiz } = await abrir('/mensagens?destinatario=' + outro);
+      http.expectOne(conversa).flush(paginaDeMensagens(1, 1));
+      http.expectOne(base + '/utilizadores/' + outro).flush({ id: outro, nome: 'Rui' });
+      http.expectOne(conversas).flush(paginaComDuas('m-1'));
+      harness.detectChanges();
+
+      jasmine.clock().tick(INTERVALO_CONSULTA_MS);
+      http.expectOne(conversas).flush(paginaComDuas('m-59'));
+      const pendente = http.expectOne(conversa);
+
+      const campo = raiz.querySelector<HTMLTextAreaElement>('textarea')!;
+      campo.value = 'Mensagem 60';
+      campo.dispatchEvent(new Event('input'));
+      harness.detectChanges();
+      botao(raiz, 'Enviar mensagem').click();
+      const enviada = { ...paginaDeMensagens(60, 60)[0], remetenteId: eu, destinatarioId: outro };
+      http.expectOne(base + '/mensagens').flush(enviada);
+      expect(pendente.cancelled).toBeTrue();
+      http.expectOne(conversa).flush([...paginaDeMensagens(11, 59), enviada]);
+      const anteriores = http.expectOne(conversa);
+      expect(anteriores.request.params.get('antesDe')).toBe('m-11');
+      anteriores.flush(paginaDeMensagens(1, 10));
+      harness.detectChanges();
+      expect([...raiz.querySelectorAll('article p')].map((p) => p.textContent?.trim())).toEqual(
         Array.from({ length: 60 }, (_, i) => 'Mensagem ' + (i + 1)),
       );
     } finally {

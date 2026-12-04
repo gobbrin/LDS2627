@@ -2,9 +2,9 @@
 export interface ResumoConversa {
   outroUtilizadorId: string;
   outroUtilizadorNome: string;
-  ultimaMensagemId?: string;
+  ultimaMensagemId: string;
   ultimaMensagem: string;
-  ultimaMensagemEm?: string;
+  ultimaMensagemEm: string;
 }
 
 /** Página de `GET /mensagens/conversas` (`PaginaConversas`). */
@@ -23,6 +23,9 @@ export interface MensagemIndividual {
   conteudo: string;
   enviadoEm: string;
 }
+
+/** Página de `GET /mensagens/conversa/{id}` em ordem cronológica. O `id` da primeira mensagem é o cursor. */
+export type PaginaMensagens = MensagemIndividual[];
 
 /** Aviso de `GET /viagens/{id}/avisos` (`AvisoDaViagem`). */
 export interface AvisoDaViagem {

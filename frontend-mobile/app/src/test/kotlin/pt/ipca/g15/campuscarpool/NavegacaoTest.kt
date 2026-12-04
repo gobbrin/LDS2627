@@ -101,6 +101,29 @@ class NavegacaoTest {
         compose.onNodeWithText("Viagem atualizada.").assertDoesNotExist()
     }
 
+    // Revisão da junção do redesign (achados 1 e 2): cada área da barra inferior abre sempre o seu
+    // ecrã principal, sem repor o ecrã de onde se saiu (a gestão de uma viagem, por exemplo).
+    @Test fun barraInferiorAbreSempreOEcraPrincipalDeCadaArea() {
+        cenario(sessao())
+        esperar("As minhas viagens")
+        clicar("As minhas viagens")
+        esperar("Barcelos → Braga")
+        compose.onNodeWithContentDescription("Gerir viagem de Barcelos para Braga")
+            .performScrollTo().performClick()
+        esperar("Guardar alterações")
+        compose.onNodeWithTag("nav-inicio").performClick()
+        esperar("Pesquisar viagens")
+        compose.onNodeWithText("Guardar alterações").assertDoesNotExist()
+        compose.onNodeWithTag("nav-viagens").performClick()
+        esperar("Barcelos → Braga")
+        compose.onNodeWithText("Guardar alterações").assertDoesNotExist()
+        compose.onNodeWithTag("nav-comunidade/Mensagens").performClick()
+        esperar("Mensagens individuais")
+        compose.onNodeWithTag("nav-comunidade/Pesquisa").performClick()
+        esperar("Pesquisar")
+        compose.onNodeWithText("Mensagens individuais").assertDoesNotExist()
+    }
+
     @Test fun visitanteEntraConsultaPerfilETermina() {
         val c = cenario()
         entrar()
@@ -282,5 +305,24 @@ class ConnectivityMonitorTest {
         callback.onCapabilitiesChanged(rede, comValidacao(true))
         callback.onLost(rede)
         assertEquals(false, monitor.online.value)
+    }
+
+    /**
+     * Uma rede nova por omissão e a perda da rede avisam o `AppContainer` (que fecha as ligações
+     * HTTP paradas); as capacidades da mesma rede não avisam. Conta-se a partir do registo, sem
+     * depender de o Robolectric chamar o onAvailable logo ao registar.
+     */
+    @Test fun avisaQuandoARedeMudaOuSePerde() {
+        var avisos = 0
+        ConnectivityMonitor(contexto) { avisos++ }
+        val rede = gestor.activeNetwork!!
+        val callback = Shadows.shadowOf(gestor).networkCallbacks.single()
+        val antes = avisos
+        callback.onCapabilitiesChanged(rede, comValidacao(true))
+        assertEquals(antes, avisos)
+        callback.onAvailable(rede)
+        assertEquals(antes + 1, avisos)
+        callback.onLost(rede)
+        assertEquals(antes + 2, avisos)
     }
 }

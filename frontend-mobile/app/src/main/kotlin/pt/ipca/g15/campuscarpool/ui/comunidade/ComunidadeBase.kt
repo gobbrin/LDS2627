@@ -36,7 +36,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import pt.ipca.g15.campuscarpool.CampusCarpoolApplication
 import pt.ipca.g15.campuscarpool.data.remote.ComunidadeApi
@@ -78,14 +77,6 @@ open class ComunidadeVm(val api: ComunidadeApi, val utilizadorId: () -> String?)
         viewModelScope.launch {
             try {
                 passos()
-            } catch (cancelamento: CancellationException) {
-                throw cancelamento
-            } catch (_: Exception) {
-                // Uma resposta legada pode omitir campos opcionais. Não deixa uma falha
-                // ao transformar a resposta terminar a coroutine e fechar a aplicação.
-                if (erro.isBlank()) {
-                    erro = "Não foi possível interpretar a resposta. Tenta novamente."
-                }
             } finally {
                 ocupado = false
             }
@@ -168,7 +159,8 @@ fun chaveDoVm(classe: Class<*>, chave: String?): String? = chave?.let { "${class
  * deslocamento. Os ecrãs S08 não têm deslocamento próprio, para se poderem encaixar uns nos
  * outros (por exemplo, as participações dentro do detalhe da viagem).
  * O título é um cabeçalho para o TalkBack (RC28-12), como o `Titulo` dos ecrãs de F001/F002, mas
- * mantém o tamanho maior das páginas.
+ * mantém o tamanho maior das páginas. `deslocamento` permite que a conversa mantenha a posição
+ * ao inserir mensagens anteriores.
  */
 @Composable
 fun Pagina(
@@ -257,10 +249,10 @@ fun TextoComSeta(
     Text(texto, modifier.semantics { contentDescription = falado }, style = estilo)
 }
 
-/** Cartão para um elemento de uma lista (viagem, pedido, mensagem, notificação). */
+/** Cartão de lista. `modifier` permite medir a posição do cartão na conversa (RF-F005-09). */
 @Composable
-fun Bloco(conteudo: @Composable ColumnScope.() -> Unit) {
-    CartaoCampus(modifier = Modifier.padding(vertical = 4.dp), conteudo = conteudo)
+fun Bloco(modifier: Modifier = Modifier, conteudo: @Composable ColumnScope.() -> Unit) {
+    CartaoCampus(modifier = modifier.padding(vertical = 4.dp), conteudo = conteudo)
 }
 
 /**

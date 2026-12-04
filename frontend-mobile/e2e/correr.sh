@@ -21,6 +21,14 @@
 #      diagnóstico (atividades, CPU e fios da app) em e2e/resultados/bloqueio-<data>-*.txt e para;
 #      de 5 em 5 s e no fim, se houver falhas de foco do Espresso novas, guarda uma captura da
 #      janela com o foco (uma por verificação, não por falha) em e2e/resultados/foco-<data>.txt;
+#      no ecrã, cada teste falhado leva uma linha «  causa: …» em formato controlado (só a classe
+#      da exceção e os ficheiro:linha do código do projeto, nunca a mensagem); escreve a memória da
+#      máquina (free -m, os processos que mais ocupam e os eventos de falta de memória que se
+#      consigam ler) antes do emulador, antes dos testes, de 5 em 5 min durante eles, num bloqueio
+#      e à volta das verificações estáticas; na pipeline, termina os daemons do Gradle e do Kotlin
+#      depois de instalar; no fim, procura no logcat avisos «não responde» (ANR) da própria app e,
+#      se houver (ou se não conseguir ler o logcat), a execução falha (na pipeline, com os diálogos
+#      escondidos, o Android já termina a app num ANR: aí a verificação é redundância);
 #   5. sem argumentos, confirma que cada teste previsto para esta versão do Android correu e passou
 #      (confirmar-testes.py) e, no Android 13 ou mais recente, corre as verificações fora do
 #      emulador (verificacoes-estaticas.sh) e gera o registo I098 em CSV (registo-csv.py);
@@ -72,6 +80,60 @@ ARRANCOU_EMULADOR=0
 AVISOS_ANTES=""
 # Falhas de foco já registadas na execução do am instrument em curso.
 FOCOS_REGISTADOS=0
+# De quanto em quanto tempo, em segundos, se escreve a memória durante os testes.
+INTERVALO_MEMORIA_S=300
+
+# Escreve no ecrã (na pipeline, no registo do job) o estado da memória da máquina; $1 diz em que
+# momento. Serve para confirmar ou afastar a falta de memória quando o runner é parado a meio (CI
+# 47236117854). Cada parte só aparece se o comando ou o ficheiro existir e se puder ler:
+#   - `free -m`: memória total, usada e livre, em MB;
+#   - os 6 processos que mais memória ocupam (RSS, em MB), só com o nome do programa, sem os
+#     argumentos (que podiam ter caminhos ou chaves);
+#   - os contadores de falta de memória do cgroup deste script (`oom` e `oom_kill`, no
+#     memory.events do cgroup v2);
+#   - as últimas linhas do kernel (dmesg) sobre falta de memória; no runner, pelo `sudo -n`.
+registar_memoria() {
+  local cgroup eventos
+  echo "Memória da máquina ($1):"
+  if command -v free >/dev/null 2>&1; then
+    free -m || true
+  fi
+  ps -eo rss=,comm= --sort=-rss 2>/dev/null | head -n 6 |
+    awk '{ printf "  %6d MB  %s\n", $1 / 1024, $2 }' || true
+  cgroup="$(cut -d: -f3 /proc/self/cgroup 2>/dev/null | head -n 1 || true)"
+  eventos="/sys/fs/cgroup$cgroup/memory.events"
+  if [[ -n "$cgroup" && -r "$eventos" ]]; then
+    echo "  cgroup: $(grep -E '^oom(_kill)? ' "$eventos" | paste -sd ' ' -)"
+  fi
+  { dmesg 2>/dev/null || sudo -n dmesg 2>/dev/null || true; } |
+    grep -iE "out of memory|oom-kill|killed process" | tail -n 5 | sed 's/^/  kernel: /' || true
+}
+
+# Procura no logcat guardado ($1) avisos «não responde» (ANR) da própria app. O Android escreve
+# «ANR in <processo>»; conta só o processo da app (onde correm também os testes) e não os do
+# sistema, como o com.android.systemui. Escreve quantos houve e a data e hora do primeiro (só
+# esses dois campos do logcat). Devolve 1 se houver algum ou, com um aviso, se o logcat não
+# existir, estiver vazio ou não se conseguir ler (não se pode dizer que não houve ANR).
+verificar_anr_da_app() {
+  local linhas estado=0
+  if [[ ! -s "$1" ]]; then
+    echo "AVISO: logcat em falta ou vazio; os ANR da app ficam por verificar." >&2
+    return 1
+  fi
+  linhas="$(grep -aE "ANR in ${PACOTE_APP//./\\.}( |\(|$)" "$1")" || estado=$?
+  # O grep devolve 1 quando não encontra nada; 2 ou mais quer dizer que não leu o ficheiro.
+  if (( estado > 1 )); then
+    echo "AVISO: não foi possível ler o logcat; os ANR da app ficam por verificar." >&2
+    return 1
+  fi
+  if [[ -z "$linhas" ]]; then
+    echo "Sem avisos «não responde» (ANR) da app no logcat."
+    return 0
+  fi
+  echo "ANR da app no logcat: $(wc -l <<< "$linhas") (o primeiro em $(head -n 1 <<< "$linhas" |
+    awk '{ print $1, $2 }'))." >&2
+  return 1
+}
 
 # Repõe o que os testes mudam no emulador: rede (TSM-063), fuso (TSM-064) e a autorização de
 # notificações (TSM-054). Cada comando tem limite de tempo, para nunca prender o script.
@@ -145,6 +207,7 @@ trap 'exit 130' INT TERM HUP
 # 1. Emulador. Sem janela usa-se -gpu swangle_indirect: nesta máquina, com swiftshader_indirect o
 #    emulador sem janela termina com falha de segmentação (a pipeline escolhe o seu em
 #    GPU_EMULADOR). -dns-server 127.0.0.1: sem Internet; a API chega-se pelo IP 10.0.2.2, sem nomes.
+registar_memoria "antes do emulador"
 if ! "$ADB" devices | grep -q "emulator-"; then
   echo "A arrancar o emulador $AVD sem janela..."
   setsid nohup "$ANDROID_HOME/emulator/emulator" -avd "$AVD" -no-window -no-audio \
@@ -208,7 +271,7 @@ LOGCAT="$RESULTADOS/logcat-$DATA.txt"
 PID_LOGCAT=$!
 
 # 2. Anfitrião de teste. Recusa portas ocupadas: os testes correm sempre sobre o código atual.
-if python3 "$MOBILE/e2e/prontidao.py" || curl -s -o /dev/null "http://localhost:5100"; then
+if curl -s -o /dev/null "http://localhost:5199/estado" || curl -s -o /dev/null "http://localhost:5100"; then
   echo "Já há algo a responder em 5100 ou 5199; parar esse processo primeiro." >&2
   exit 1
 fi
@@ -221,24 +284,24 @@ echo "A arrancar o anfitrião de teste..."
   > "$RESULTADOS/anfitriao.log" 2>&1 < /dev/null &
 PID_ANFITRIAO=$!
 for _ in $(seq 1 120); do
-  python3 "$MOBILE/e2e/prontidao.py" && break
+  curl -s -o /dev/null "http://localhost:5199/estado" && break
   if ! kill -0 "$PID_ANFITRIAO" 2>/dev/null; then
     echo "O anfitrião terminou antes de responder (ver $RESULTADOS/anfitriao.log)." >&2
     exit 1
   fi
   sleep 1
 done
-python3 "$MOBILE/e2e/prontidao.py" || {
+curl -s -o /dev/null "http://localhost:5199/estado" || {
   echo "O anfitrião não respondeu (ver $RESULTADOS/anfitriao.log)." >&2
   exit 1
 }
 # Com o Wi-Fi desligado, a rede móvel do emulador pode demorar a ligar numa máquina lenta (na
 # pipeline, os testes corriam antes de haver rede e falhavam todos). Espera, com prazo
-# (LIMITE_REDE_S), até o dispositivo conseguir obter respostas válidas da API e do canal do anfitrião.
+# (LIMITE_REDE_S), até o dispositivo conseguir abrir uma ligação ao canal do anfitrião.
 PRAZO_REDE=$(( $(date +%s) + ${LIMITE_REDE_S:-120} ))
-until python3 "$MOBILE/e2e/prontidao.py" --adb "$ADB"; do
+until timeout 15 "$ADB" shell "toybox nc -w 3 10.0.2.2 5199 </dev/null" >/dev/null 2>&1; do
   if (( $(date +%s) >= PRAZO_REDE )); then
-    echo "O emulador não chegou ao anfitrião (10.0.2.2, portas 5100 e 5199) em ${LIMITE_REDE_S:-120} s." >&2
+    echo "O emulador não chegou ao anfitrião (10.0.2.2:5199) em ${LIMITE_REDE_S:-120} s." >&2
     exit 1
   fi
   sleep 2
@@ -248,6 +311,14 @@ done
 cd "$MOBILE"
 bash gradlew "${OPCOES_REDE_GRADLE[@]}" -q :app:installDebug :app:installDebugAndroidTest \
   -PcampusApiUrl="$API_DO_EMULADOR" < /dev/null
+# Só na pipeline: termina o daemon do Gradle que a instalação voltou a arrancar e o do Kotlin, se
+# houver (o --stop só para os do Gradle), para não ocuparem memória ao lado do emulador durante os
+# testes (CI 47236117854). Localmente ficam, para a compilação seguinte ser mais rápida.
+if [[ "${CI:-}" == "true" ]]; then
+  bash gradlew --stop < /dev/null || true
+  pkill -f '[K]otlinCompileDaemon' || true
+fi
+registar_memoria "antes dos testes"
 
 # 4. Testes, pelo `am instrument -r` (uma linha por campo, com o resultado de cada teste), guardados
 #    em SAIDA; no ecrã aparece uma linha por teste. Os argumentos passam ao `am instrument` (por
@@ -263,6 +334,7 @@ EXECUCOES=0
 recolher_bloqueio() {
   local base pid
   base="$RESULTADOS/bloqueio-$(date +%Y%m%d-%H%M%S)"
+  registar_memoria "no bloqueio"
   timeout 30 "$ADB" shell am stack list > "$base-atividades.txt" 2>&1 || true
   pid="$(timeout 10 "$ADB" shell pidof "$PACOTE_APP" | tr -d '\r' || true)"
   if [[ -n "$pid" ]]; then
@@ -305,25 +377,58 @@ verificar_falhas_de_foco() {
 # Corre o `am instrument` com os argumentos dados, junta a saída a SAIDA e mostra um resumo. Vigia
 # a saída: o `am instrument -r` escreve ao começar e ao acabar cada teste; se ficar calado mais de
 # LIMITE_SEM_PROGRESSO_S segundos, um teste está preso: recolhe o diagnóstico e para a execução
-# (que fica sem «OK (n tests)», portanto com falha).
+# (que fica sem «OK (n tests)», portanto com falha). No resumo, cada teste que falha leva por baixo
+# a causa em formato controlado: «  causa: <classe da exceção> em <Ficheiro.kt:linha> ...» (a
+# primeira linha da pilha que é do projeto e a primeira que é de um ficheiro *Test.kt). A mensagem
+# da exceção nunca se escreve: pode trazer o corpo de uma resposta da API, com tokens ou emails
+# (o repositório é público). Assim, a causa fica no registo do job mesmo que o artefacto se perca.
+# De INTERVALO_MEMORIA_S em INTERVALO_MEMORIA_S segundos escreve também a memória da máquina.
 correr_instrumentacao() {
-  local parte pid_instrumentacao pid_resumo
+  local parte pid_instrumentacao pid_resumo ultima_memoria
   EXECUCOES=$((EXECUCOES + 1))
   FOCOS_REGISTADOS=0
   parte="$RESULTADOS/.instrumentacao-em-curso.txt"
   : > "$parte"
   "$ADB" shell am instrument -w -r "$@" "$PACOTE_TESTES" > "$parte" 2>&1 < /dev/null &
   pid_instrumentacao=$!
+  # A pilha (stack=) chega antes do código final do teste e ocupa várias linhas. O awk guarda dela
+  # só três coisas de formato fixo: a classe da exceção (nome com pacote, como
+  # java.lang.AssertionError; se não tiver essa forma, diz só isso), a primeira linha «at pt.ipca.g15.campuscarpool…(Ficheiro.kt:linha)» (o) e a
+  # primeira dessas que é de um *Test.kt (f). Esquece tudo quando o teste acaba, para nunca passar
+  # ao teste seguinte.
   tail -n +1 -f --pid="$pid_instrumentacao" "$parte" | awk '
+    /^INSTRUMENTATION_/ { na_pilha = 0 }
+    /^INSTRUMENTATION_STATUS: stack=/ {
+      e = substr($0, index($0, "=") + 1); sub(/[: \r].*$/, "", e)
+      if (e !~ /^([a-z][a-z0-9_]*\.)+[A-Z][A-Za-z0-9_$]*$/) e = "exceção sem nome de classe válido"
+      na_pilha = 1; o = ""; f = ""; next
+    }
+    na_pilha && /^[ \t]+at pt\.ipca\.g15\.campuscarpool\./ && match($0, /\([A-Za-z0-9_]+\.kt:[0-9]+\)/) {
+      l = substr($0, RSTART + 1, RLENGTH - 2)
+      if (o == "") o = l
+      if (f == "" && l ~ /Test\.kt:/) f = l
+    }
     /^INSTRUMENTATION_STATUS: class=/ { n = split(substr($0, index($0, "=") + 1), p, "."); c = p[n] }
     /^INSTRUMENTATION_STATUS: test=/ { t = substr($0, index($0, "=") + 1) }
     /^INSTRUMENTATION_STATUS_CODE: / && $2 != "1" {
       r = ($2 == "0") ? "passou" : (($2 == "-3" || $2 == "-4") ? "saltado" : "FALHOU")
-      print c "." t ": " r; fflush()
+      print c "." t ": " r
+      if (r == "FALHOU" && e != "") {
+        x = "  causa: " e
+        if (o != "") x = x " em " o
+        if (f != "" && f != o) x = x " (no teste: " f ")"
+        print x
+      }
+      e = ""; o = ""; f = ""; fflush()
     }
     /^OK \(|^Tests run|^FAILURES|shortMsg=/ { print; fflush() }' &
   pid_resumo=$!
+  ultima_memoria=$SECONDS
   while kill -0 "$pid_instrumentacao" 2>/dev/null; do
+    if (( SECONDS - ultima_memoria >= INTERVALO_MEMORIA_S )); then
+      registar_memoria "durante os testes"
+      ultima_memoria=$SECONDS
+    fi
     # Falha de foco nova (a pilha do teste chega quando ele acaba): regista a janela com o foco
     # nesse momento, no máximo 5 s depois da falha.
     verificar_falhas_de_foco "$parte"
@@ -369,6 +474,10 @@ TUDO_BEM=0
 if [[ "$(grep -c "^OK (" "$SAIDA")" == "$EXECUCOES" ]] && ! grep -q "shortMsg=\|^BLOQUEIO" "$SAIDA"; then
   TUDO_BEM=1
 fi
+# Um ANR da app, ou um logcat que não se lê, falha a execução mesmo com todos os testes verdes.
+# Na pipeline, com os diálogos escondidos (hide_error_dialogs), o Android termina a app num ANR e a
+# instrumentação já acaba com «Process crashed»: a verificação é redundância e diz a causa.
+verificar_anr_da_app "$LOGCAT" || TUDO_BEM=0
 
 if [[ $# -gt 0 ]]; then
   # Execução parcial: o «OK» também aparece com 0 testes (um filtro que não encontrou nada).
@@ -393,7 +502,9 @@ fi
 #     TSM-054; as duas coisas fazem-se na execução com a versão mais recente.
 if [[ $# -eq 0 ]] && (( SDK >= 33 )); then
   ESTATICAS="${SAIDA/instrumentacao-/verificacoes-estaticas-}"
+  registar_memoria "antes das verificações estáticas"
   bash "$MOBILE/e2e/verificacoes-estaticas.sh" "$ESTATICAS" "$LOGCAT" || TUDO_BEM=0
+  registar_memoria "depois das verificações estáticas"
   MODELO="$("$ADB" shell getprop ro.product.model | tr -d '\r')"
   python3 "$MOBILE/e2e/registo-csv.py" "$SAIDA" "$ESTATICAS" "$AVD ($MODELO, API $SDK)" "$EXECUCOES" \
     --completa || TUDO_BEM=0

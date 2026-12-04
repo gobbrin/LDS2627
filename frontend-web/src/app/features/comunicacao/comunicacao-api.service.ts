@@ -1,6 +1,5 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpParams } from '@angular/common/http';
-import { map, Observable, throwError, timeout } from 'rxjs';
 import { ApiClient } from '../../core/api-client';
 import {
   AvisoCriado,
@@ -13,20 +12,6 @@ import {
 export const TAMANHO_PAGINA_CONVERSAS = 20;
 /** Mensagens pedidas de cada vez numa conversa (omissão da API). */
 export const TAMANHO_PAGINA_MENSAGENS = 50;
-/** Evita que uma API sem resposta deixe os ecrãs de comunicação em carregamento indefinido. */
-export const PRAZO_RESPOSTA_COMUNICACAO_MS = 15000;
-const ERRO_TEMPO_LIMITE =
-  'O servidor demorou demasiado a responder. Verifica a ligação e tenta novamente.';
-
-/** Limite de espera para que a página possa apresentar um erro recuperável se a API ficar pendente. */
-function limitarEspera<T>(pedido: Observable<T>) {
-  return pedido.pipe(
-    timeout({
-      first: PRAZO_RESPOSTA_COMUNICACAO_MS,
-      with: () => throwError(() => new Error(ERRO_TEMPO_LIMITE)),
-    }),
-  );
-}
 
 /**
  * Pedidos à API de comunicação (F005): mensagens 1 para 1 e avisos da viagem.
@@ -39,9 +24,7 @@ export class ComunicacaoApiService {
   /** `GET /mensagens/conversas?pagina=&tamanho=`: conversas, da mais recente (RF-F005-08). */
   conversas(pagina: number) {
     const params = new HttpParams().set('pagina', pagina).set('tamanho', TAMANHO_PAGINA_CONVERSAS);
-    return limitarEspera(
-      this.api.get<unknown>('mensagens/conversas', params, { erroNaPagina: true }),
-    ).pipe(map((resposta) => normalizarConversas(resposta, pagina)));
+    return this.api.get<PaginaConversas>('mensagens/conversas', params, { erroNaPagina: true });
   }
 
   /**
@@ -51,11 +34,9 @@ export class ComunicacaoApiService {
   mensagens(outroId: string, antesDe?: string) {
     let params = new HttpParams().set('tamanho', TAMANHO_PAGINA_MENSAGENS);
     if (antesDe) params = params.set('antesDe', antesDe);
-    return limitarEspera(
-      this.api.get<MensagemIndividual[]>(`mensagens/conversa/${outroId}`, params, {
-        erroNaPagina: true,
-      }),
-    );
+    return this.api.get<MensagemIndividual[]>(`mensagens/conversa/${outroId}`, params, {
+      erroNaPagina: true,
+    });
   }
 
   /** `POST /mensagens` `{ destinatarioId, conteudo }` (RF-F005-01, RF-F005-02). */
@@ -82,77 +63,4 @@ export class ComunicacaoApiService {
       { erroNaPagina: true },
     );
   }
-}
-
-/**
- * Compatibilidade com a API anterior, que devolvia um array completo sem paginação. Atribuir a
- * página pedida evita que o ecrã descarte a resposta e fique permanentemente em «A carregar».
- */
-export function normalizarConversas(resposta: unknown, paginaPedida: number): PaginaConversas {
-  const pagina = Number.isInteger(paginaPedida) && paginaPedida > 0 ? paginaPedida : 1;
-  if (Array.isArray(resposta)) {
-    const conversas = resposta.filter(ehResumoConversa);
-    if (conversas.length !== resposta.length) {
-      throw new Error('A resposta das conversas contém elementos inválidos.');
-    }
-    return paginarArrayLegado(conversas, pagina);
-  }
-  if (!ehObjeto(resposta))
-    throw new Error('A resposta das conversas não tem um formato reconhecido.');
-  return normalizarEnvelopeLegado(resposta, pagina);
-}
-
-function ehObjeto(valor: unknown): valor is object {
-  return valor !== null && typeof valor === 'object';
-}
-
-function ehResumoConversa(valor: unknown): valor is PaginaConversas['conversas'][number] {
-  if (!ehObjeto(valor)) return false;
-  const conversa = valor as Partial<PaginaConversas['conversas'][number]>;
-  return (
-    typeof conversa.outroUtilizadorId === 'string' &&
-    typeof conversa.outroUtilizadorNome === 'string' &&
-    typeof conversa.ultimaMensagem === 'string' &&
-    (conversa.ultimaMensagemId === undefined || typeof conversa.ultimaMensagemId === 'string') &&
-    (conversa.ultimaMensagemEm === undefined || typeof conversa.ultimaMensagemEm === 'string')
-  );
-}
-
-function paginarArrayLegado(todas: PaginaConversas['conversas'], pagina: number): PaginaConversas {
-  const inicio = (pagina - 1) * TAMANHO_PAGINA_CONVERSAS;
-  return {
-    total: todas.length,
-    pagina,
-    tamanho: TAMANHO_PAGINA_CONVERSAS,
-    conversas: todas.slice(inicio, inicio + TAMANHO_PAGINA_CONVERSAS),
-  };
-}
-
-function normalizarEnvelopeLegado(
-  objeto: Partial<PaginaConversas>,
-  pagina: number,
-): PaginaConversas {
-  if (!Array.isArray(objeto.conversas)) {
-    throw new Error('A resposta das conversas não contém a lista de conversas.');
-  }
-  if (temMetadadosValidos(objeto)) return objeto as PaginaConversas;
-
-  // Alguns servidores intermédios já envolvem a lista, mas ainda não incluem os metadados.
-  const paginaLegada = paginarArrayLegado(objeto.conversas, pagina);
-  return {
-    ...paginaLegada,
-    total:
-      typeof objeto.total === 'number' && Number.isInteger(objeto.total)
-        ? objeto.total
-        : paginaLegada.total,
-  };
-}
-
-function temMetadadosValidos(objeto: Partial<PaginaConversas>): boolean {
-  return (
-    Number.isInteger(objeto.total) &&
-    Number.isInteger(objeto.pagina) &&
-    Number.isInteger(objeto.tamanho) &&
-    (objeto.tamanho ?? 0) > 0
-  );
 }

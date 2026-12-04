@@ -37,7 +37,7 @@ Selecionar emulador/dispositivo API29 ou superior. Abrir Campus Carpool. Criar c
 
 O endereço público predefinido é:
 
-`https://campuscarpool-api-g15-ase2b6g6cbabf7d7.germanywestcentral-01.azurewebsites.net/api/v1/`
+`https://campuscarpool-g15-api.azurewebsites.net/api/v1/`
 
 Configuração por propriedade Gradle (prioridade superior) ou variável `CAMPUS_API_URL`, aplicada na compilação:
 

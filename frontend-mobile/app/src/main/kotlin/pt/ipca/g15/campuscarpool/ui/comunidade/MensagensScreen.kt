@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
 import java.time.Instant
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import pt.ipca.g15.campuscarpool.data.remote.AvisoDaViagem
@@ -57,10 +58,10 @@ class ConversasVm(api: ComunidadeApi, utilizadorId: () -> String?) :
     var total by mutableIntStateOf(0)
         private set
 
-    /** Há mais conversas quando as já lidas não chegam ao total. */
-    val haMais get() = pagina.toLong() * tamanhoPagina < total
+    private var tamanhoPagina by mutableIntStateOf(TAMANHO_CONVERSAS)
 
-    private var tamanhoPagina = TAMANHO_CONVERSAS
+    /** Usa a posição da página na API, mesmo quando se mostram menos conversas por haver repetidas. */
+    val haMais get() = pagina.toLong() * tamanhoPagina < total
 
     /** Volta a ler a primeira página. */
     fun listar() = tarefa { lerPagina(1) }
@@ -80,7 +81,7 @@ class ConversasVm(api: ComunidadeApi, utilizadorId: () -> String?) :
         val resposta = obter { api.conversas(p, TAMANHO_CONVERSAS) } ?: return
         val novas = resposta.conversas.orEmpty()
         conversas = if (p == 1) novas else (conversas + novas).distinctBy { it.outroUtilizadorId }
-        tamanhoPagina = resposta.tamanho.coerceAtLeast(1)
+        tamanhoPagina = resposta.tamanho
         pagina = p
         total = resposta.total
     }
@@ -102,9 +103,14 @@ class ConversaVm(api: ComunidadeApi, utilizadorId: () -> String?) :
     var mensagens by mutableStateOf(emptyList<MensagemIndividual>())
         private set
 
-    /** Falso quando a última leitura de mensagens anteriores trouxe menos do que uma página. */
-    var haAnteriores by mutableStateOf(false)
-        private set
+    private var cursorAnteriores by mutableStateOf<String?>(null)
+
+    /** Verdadeiro enquanto houver um cursor para pedir mensagens mais antigas. */
+    val haAnteriores get() = cursorAnteriores != null
+
+    /** Último id da página mais recente confirmada pela API (RF-F005-09). */
+    private var ultimaLida: String? = null
+    private var consultaRecentes: Job? = null
 
     /** Nome do outro utilizador, mostrado no título e nas mensagens dele. */
     var nome by mutableStateOf("")
@@ -121,16 +127,23 @@ class ConversaVm(api: ComunidadeApi, utilizadorId: () -> String?) :
     fun abrir(id: String, nomeConhecido: String = "") {
         // Rodar o ecrã volta a chamar `abrir` com o mesmo id: as mensagens já lidas, incluindo as
         // anteriores, ficam como estão (RC25-12).
-        if (id == outroId && lida) return
-        if (ocupado) return
-        outroId = id
-        nome = nomeConhecido
+        if (ocupado || (id == outroId && lida)) return
+        consultaRecentes?.cancel()
+        cursorAnteriores = null
+        ultimaLida = null
         mensagens = emptyList()
         lida = false
-        haAnteriores = false
+        if (eProprio(id)) {
+            outroId = ""
+            nome = "a tua conta"
+            falha("Não podes consultar uma conversa contigo próprio.")
+            return
+        }
+        outroId = id
+        nome = nomeConhecido
         tarefa {
             if (nome.isBlank()) lerNome()
-            lerRecentes()
+            atualizarRecentes(id, emFundo = false)
         }
     }
 
@@ -143,27 +156,31 @@ class ConversaVm(api: ComunidadeApi, utilizadorId: () -> String?) :
         nome = if (resultado is Resultado.Sucesso) resultado.valor.nome else NOME_DESCONHECIDO
     }
 
-    /** Acrescenta no início as mensagens anteriores à mais antiga já mostrada. */
-    fun anteriores() {
-        val maisAntiga = mensagens.firstOrNull()?.id ?: return
+    /** Lê as anteriores pelo cursor e chama `antesDeJuntar` antes de as inserir (RF-F005-09). */
+    fun anteriores(antesDeJuntar: () -> Unit = {}) {
+        val cursor = cursorAnteriores ?: return
         tarefa {
-            val antigas = obter { api.mensagens(outroId, maisAntiga) } ?: return@tarefa
-            mensagens = ordenarUnicas(antigas + mensagens)
-            haAnteriores = antigas.size == ComunidadeApi.TAMANHO_CONVERSA
+            val antigas = obter { api.mensagens(outroId, cursor) } ?: return@tarefa
+            val seguinte = cursorDaPagina(antigas)
+            if (seguinte == cursor) {
+                falha("Cursor de mensagens repetido.")
+                return@tarefa
+            }
+            if (antigas.isNotEmpty()) antesDeJuntar()
+            mensagens = juntarMensagens(antigas, mensagens)
+            cursorAnteriores = seguinte
         }
     }
 
     /**
-     * Polling: lê as mais recentes sem o indicador «ocupado» (não bloqueia os botões) e junta as
-     * novas no fim. Uma falha não escreve em `erro`: a leitura repete-se 10 s depois e a
-     * mensagem piscaria no ecrã. Não faz nada se houver uma tarefa.
+     * Lê as recentes em fundo e recupera eventuais páginas em falta. Enquanto uma consulta ou
+     * tarefa estiver a decorrer, espera pelo próximo ciclo de polling (RF-F005-09).
      */
     fun atualizar() {
-        if (ocupado || outroId.isBlank()) return
         val id = outroId
-        viewModelScope.launch {
-            val resultado = ErrosApi.executar { api.mensagens(id) }
-            if (resultado is Resultado.Sucesso) juntarRecentes(id, resultado.valor)
+        if (ocupado || consultaRecentes?.isActive == true || id.isBlank() || eProprio(id)) return
+        consultaRecentes = viewModelScope.launch {
+            atualizarRecentes(id, emFundo = true)
         }
     }
 
@@ -174,51 +191,76 @@ class ConversaVm(api: ComunidadeApi, utilizadorId: () -> String?) :
      */
     fun enviar(conteudo: String, limpar: () -> Unit) {
         val texto = conteudo.trim()
-        if (texto.isEmpty() || texto.length > MAXIMO_MENSAGEM || eProprio(outroId)) return
+        val id = outroId
+        if (texto.isEmpty() || texto.length > MAXIMO_MENSAGEM || id.isBlank() || eProprio(id)) {
+            return
+        }
         tarefa {
-            if (obter { api.mensagem(NovaMensagem(outroId, texto)) } != null) {
+            consultaRecentes?.cancel()
+            if (obter { api.mensagem(NovaMensagem(id, texto)) } != null) {
                 limpar()
-                val recentes = obter { api.mensagens(outroId) } ?: return@tarefa
-                juntarRecentes(outroId, recentes)
+                atualizarRecentes(id, emFundo = false)
             }
         }
     }
 
-    /** Lê os intervalos ainda desconhecidos antes de publicar uma janela nova. */
-    private suspend fun juntarRecentes(id: String, recentes: List<MensagemIndividual>) {
-        if (id != outroId) return
-        val limite = mensagens.lastOrNull()?.id
-        val desdeVazia = lida && limite == null
+    /**
+     * Lê a página mais recente de `id`. Numa conversa já lida, segue o cursor até à última
+     * mensagem conhecida ou ao fim do histórico. Só junta as páginas depois de as ler todas,
+     * para que uma falha possa ser repetida a partir da mesma mensagem (RF-F005-09).
+     */
+    private suspend fun atualizarRecentes(id: String, emFundo: Boolean) {
+        val recentes = lerPagina(id, null, emFundo) ?: return
+        if (!lida) {
+            mensagens = juntarMensagens(mensagens, recentes)
+            cursorAnteriores = cursorDaPagina(recentes)
+            ultimaLida = recentes.lastOrNull()?.id
+            lida = true
+            return
+        }
+
+        val ancora = ultimaLida
         val cursores = mutableSetOf<String>()
         val paginas = ArrayDeque<List<MensagemIndividual>>()
-        var paginaNova = recentes
-        paginas.addFirst(paginaNova)
-        while ((limite != null || desdeVazia) &&
-            paginaNova.size == ComunidadeApi.TAMANHO_CONVERSA &&
-            paginaNova.none { it.id == limite }
-        ) {
-            val cursor = paginaNova.first().id
-            if (!cursores.add(cursor)) return
-            val resposta = ErrosApi.executar { api.mensagens(id, cursor) }
-            if (id != outroId || resposta !is Resultado.Sucesso) return
-            paginaNova = resposta.valor
-            paginas.addFirst(paginaNova)
+        var pagina = recentes
+        paginas.addFirst(pagina)
+        while (pagina.none { it.id == ancora }) {
+            val cursor = cursorDaPagina(pagina) ?: break
+            if (!cursores.add(cursor)) {
+                if (!emFundo) falha("Cursor de mensagens repetido.")
+                return
+            }
+            pagina = lerPagina(id, cursor, emFundo) ?: return
+            paginas.addFirst(pagina)
         }
-        // Uma leitura de páginas anteriores pode ter terminado entretanto.
-        mensagens = ordenarUnicas(mensagens + paginas.flatten())
+
+        mensagens = juntarMensagens(mensagens, paginas.flatten())
+        ultimaLida = recentes.lastOrNull()?.id ?: ancora
     }
 
-    private fun ordenarUnicas(lista: List<MensagemIndividual>): List<MensagemIndividual> =
-        lista.distinctBy {
-            it.id
-        }.sortedBy { runCatching { Instant.parse(it.enviadoEm) }.getOrNull() }
+    /** Devolve a página de `id` a partir do cursor, ou null em caso de falha. */
+    private suspend fun lerPagina(
+        id: String,
+        cursor: String?,
+        emFundo: Boolean
+    ): List<MensagemIndividual>? {
+        if (!emFundo) return obter { api.mensagens(id, cursor) }
+        val resposta = ErrosApi.executar { api.mensagens(id, cursor) }
+        return (resposta as? Resultado.Sucesso)?.valor
+    }
 
-    /** Lê a página mais recente (sem `antesDe`) e substitui a lista. */
-    private suspend fun lerRecentes() {
-        val recentes = obter { api.mensagens(outroId) } ?: return
-        mensagens = ordenarUnicas(recentes)
-        haAnteriores = recentes.size == ComunidadeApi.TAMANHO_CONVERSA
-        lida = true
+    /** Devolve o `antesDe` indicado pela API para uma página cheia, ou `null` no fim (RF-F005-09). */
+    private fun cursorDaPagina(pagina: List<MensagemIndividual>): String? =
+        pagina.takeIf { it.size == ComunidadeApi.TAMANHO_CONVERSA }?.first()?.id
+
+    /** Junta duas listas sem repetir ids e conserva a ordem da API nas mensagens do mesmo instante. */
+    private fun juntarMensagens(
+        atuais: List<MensagemIndividual>,
+        novas: List<MensagemIndividual>
+    ): List<MensagemIndividual> {
+        val porId = novas.associateBy { it.id }
+        return (atuais.distinctBy { it.id }.filterNot { it.id in porId } + porId.values)
+            .sortedBy { runCatching { Instant.parse(it.enviadoEm) }.getOrNull() }
     }
 
     companion object {
@@ -314,10 +356,12 @@ fun ConversaScreen(
     }
     Pagina("Conversa com ${vm.nome}", voltar, deslocamento) {
         Estado(vm)
+        if (vm.eProprio(id)) return@Pagina
         if (vm.haAnteriores) {
             Botao("Mensagens anteriores", !vm.ocupado) {
-                ancora = vm.mensagens.firstOrNull()?.let { it.id to topoPrimeira[0] }
-                vm.anteriores()
+                vm.anteriores {
+                    ancora = vm.mensagens.firstOrNull()?.let { it.id to topoPrimeira[0] }
+                }
             }
         }
         // UC-F005-03 A1: conversa vazia, pronta a escrever.
@@ -327,41 +371,54 @@ fun ConversaScreen(
                 val propria = vm.eProprio(m.remetenteId)
                 Row(
                     Modifier.fillMaxWidth().onGloballyPositioned { posicao ->
+                        // Mede na coluna para compensar a altura das mensagens inseridas.
                         val topo = posicao.positionInRoot().y + deslocamento.value
                         val primeira = vm.mensagens.firstOrNull()?.id
                         if (m.id == primeira) topoPrimeira[0] = topo
-                        val guardada = ancora
-                        if (guardada != null && m.id == guardada.first && m.id != primeira) {
+                        val anterior = ancora
+                        if (anterior != null && m.id == anterior.first) {
                             ancora = null
-                            deslocamento.dispatchRawDelta(topo - guardada.second)
+                            if (m.id != primeira) {
+                                deslocamento.dispatchRawDelta(topo - anterior.second)
+                            }
                         }
                     },
                     horizontalArrangement = if (propria) Arrangement.End else Arrangement.Start
                 ) {
-                    Surface(
-                        modifier = Modifier.widthIn(max = 300.dp),
-                        shape = MaterialTheme.shapes.medium,
-                        color = if (propria) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        }
-                    ) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(
-                                if (propria) "Tu" else vm.nome,
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            Text(m.conteudo)
-                            Text(dataPt(m.enviadoEm), style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
+                    BalaoDaMensagem(m, propria, vm.nome)
                 }
             }
         }
         CampoComLimite("Mensagem", conteudo, ConversaVm.MAXIMO_MENSAGEM) { conteudo = it }
         Botao("Enviar", !vm.ocupado && conteudo.isNotBlank()) {
-            vm.enviar(conteudo) { conteudo = "" }
+            val rascunho = conteudo
+            vm.enviar(rascunho) { if (conteudo == rascunho) conteudo = "" }
+        }
+    }
+}
+
+/**
+ * Balão de uma mensagem da conversa: quem a enviou («Tu» ou o nome do outro), o texto e a data
+ * em hora de Portugal. As próprias têm a cor principal; as do outro utilizador, a cor neutra.
+ */
+@Composable
+private fun BalaoDaMensagem(m: MensagemIndividual, propria: Boolean, nomeDoOutro: String) {
+    Surface(
+        modifier = Modifier.widthIn(max = 300.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = if (propria) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        }
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(
+                if (propria) "Tu" else nomeDoOutro,
+                style = MaterialTheme.typography.labelLarge
+            )
+            Text(m.conteudo)
+            Text(dataPt(m.enviadoEm), style = MaterialTheme.typography.labelSmall)
         }
     }
 }

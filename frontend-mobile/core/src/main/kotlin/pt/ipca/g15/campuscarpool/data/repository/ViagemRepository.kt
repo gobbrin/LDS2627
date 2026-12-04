@@ -27,16 +27,10 @@ class ViagemRepository(private val api: ApiService) {
             val resposta = ErrosApi.executar { api.minhasViagens(pagina) }
             if (resposta is Resultado.Falha) return resposta
             val envelope = (resposta as Resultado.Sucesso).valor
-            if (envelope.pagina != pagina || envelope.tamanho <= 0 || envelope.total < 0) {
-                return Resultado.Falha("O servidor devolveu uma paginação inválida.")
-            }
             todas += envelope.viagens
-            // O cálculo pela página evita pedidos adicionais se uma conversa/viagem se repetir
-            // entre páginas enquanto a lista é atualizada no servidor.
-            if (pagina.toLong() * envelope.tamanho >= envelope.total ||
-                envelope.viagens.isEmpty()
-            ) {
-                return Resultado.Sucesso(todas.distinctBy { it.id })
+            // Pára com todas as viagens ou com uma página vazia (a lista mudou entretanto).
+            if (todas.size >= envelope.total || envelope.viagens.isEmpty()) {
+                return Resultado.Sucesso(todas)
             }
             pagina++
         }

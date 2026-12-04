@@ -250,20 +250,6 @@ class ViagemRepositoryTest {
         assertEquals("/api/v1/viagens/minhas?pagina=1&tamanho=100", server.takeRequest().path)
     }
 
-    /** Compatibilidade com versões publicadas que ainda devolvem a lista sem envelope. */
-    @Test fun listaAsViagensAceitaArrayLegadoDaApi() = runBlocking {
-        resposta(
-            200,
-            "[{\"id\":\"$id\",\"origem\":\"Barcelos\",\"destino\":\"Braga\"," +
-                "\"partidaEm\":\"2026-12-01T09:30:00Z\",\"lugaresOferecidos\":3," +
-                "\"lugaresDisponiveis\":2}]"
-        )
-        val r = viagens.listarMinhas() as Resultado.Sucesso
-        assertEquals(1, r.valor.size)
-        assertEquals(3, r.valor.single().lugaresOferecidos)
-        assertEquals("/api/v1/viagens/minhas?pagina=1&tamanho=100", server.takeRequest().path)
-    }
-
     @Test fun listaDasViagensComErroDevolveAFalha() = runBlocking {
         resposta(400, "{\"erro\":\"O tamanho da página tem de estar entre 1 e 100.\"}")
         val r = viagens.listarMinhas() as Resultado.Falha
@@ -332,19 +318,9 @@ class ViagemRepositoryTest {
         val viagem = "{\"id\":\"$id\",\"origem\":\"Barcelos\",\"destino\":\"Braga\"," +
             "\"partidaEm\":\"2026-12-01T09:30:00Z\",\"lugaresOferecidos\":3," +
             "\"lugaresDisponiveis\":2}"
-        val viagemComId: (Int) -> String = { numero ->
-            viagem.replace(
-                "\"id\":\"$id\"",
-                "\"id\":\"00000000-0000-0000-0000-${numero.toString().padStart(12, '0')}\""
-            )
-        }
-        val cem = (1..100).joinToString(",") { viagemComId(it) }
-
+        val cem = List(100) { viagem }.joinToString(",")
         resposta(200, "{\"total\":101,\"pagina\":1,\"tamanho\":100,\"viagens\":[$cem]}")
-        resposta(
-            200,
-            "{\"total\":101,\"pagina\":2,\"tamanho\":100,\"viagens\":[${viagemComId(101)}]}"
-        )
+        resposta(200, "{\"total\":101,\"pagina\":2,\"tamanho\":100,\"viagens\":[$viagem]}")
         val r = viagens.listarMinhas() as Resultado.Sucesso
         assertEquals(101, r.valor.size)
         assertEquals("/api/v1/viagens/minhas?pagina=1&tamanho=100", server.takeRequest().path)

@@ -46,7 +46,6 @@ publish/
 !.env.example
 
 # Custom
-docs/.local-context/
 CLAUDE.md
 .claude/
 

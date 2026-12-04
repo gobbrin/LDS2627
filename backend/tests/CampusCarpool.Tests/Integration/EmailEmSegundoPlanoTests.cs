@@ -9,8 +9,8 @@ using Xunit;
 namespace CampusCarpool.Tests.Integration;
 
 /// <summary>
-/// Email de confirmação em segundo plano (I112): pedido HTTP → <see cref="FilaEmails"/> real →
-/// <see cref="TrabalhadorEmails"/> real → serviço de email. E validação do email no reenvio (DEF-BE-045).
+/// Registo e reenvio em segundo plano (I112): pedido HTTP → <see cref="FilaEmails"/> real →
+/// <see cref="TrabalhadorEmails"/> real → serviço de email. Inclui a validação do email no reenvio (DEF-BE-045).
 /// </summary>
 /// <remarks>Os outros testes da <see cref="AplicacaoReal"/> usam a <see cref="FilaEmailsDireta"/>.</remarks>
 public sealed class EmailEmSegundoPlanoTests
@@ -67,6 +67,7 @@ public sealed class EmailEmSegundoPlanoTests
         Assert.Equal("lento@estg.ipp.pt", destino);
     }
 
+    /// <summary>O reenvio responde 202 antes de o fornecedor terminar e envia o email à conta pendente (RF-F001-21).</summary>
     [Fact]
     public async Task DEF_BE_046_ReenvioRespondeAntesDeOFornecedorTerminar()
     {
@@ -80,11 +81,13 @@ public sealed class EmailEmSegundoPlanoTests
         });
         var pendente = app.CriarUtilizador("Conta pendente", confirmado: false);
         using var cliente = app.CreateClient();
+
         try
         {
             using var resposta = await cliente.PostAsJsonAsync(
                     "/api/v1/autenticacao/reenviar-confirmacao", new { email = pendente.Email })
                 .WaitAsync(AplicacaoReal.EsperaMaxima);
+
             Assert.Equal(HttpStatusCode.Accepted, resposta.StatusCode);
             Assert.False(email.Enviado.Task.IsCompleted);
         }
@@ -92,6 +95,7 @@ public sealed class EmailEmSegundoPlanoTests
         {
             email.Libertar.TrySetResult();
         }
+
         Assert.Equal(pendente.Email, await email.Enviado.Task.WaitAsync(AplicacaoReal.EsperaMaxima));
     }
 

@@ -32,7 +32,10 @@ class AppContainer(context: Context) {
         }
     val perfil = PerfilRepository(api)
     val viagens = ViagemRepository(api)
-    val conectividade = ConnectivityMonitor(context)
+
+    // Quando a rede muda, fecha as ligações paradas da pool: as da rede anterior podem ficar sem
+    // resposta, e o pedido seguinte esperaria 30 s em vez de abrir uma ligação nova (RNF-USA-02).
+    val conectividade = ConnectivityMonitor(context) { cliente.connectionPool.evictAll() }
     val push = PushGestor(context, sessao, comunidadeApi)
 
     /** Hub de tempo real com bilhete (contrato da I112); só liga enquanto houver sessão. */

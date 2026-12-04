@@ -31,6 +31,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import java.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -499,6 +500,56 @@ class ComunidadeBaixosTest {
         compose.waitForIdle()
         existe("Olá")
         assertEquals(1, quantos("GET mensagens/conversa/$CONDUTOR"))
+    }
+
+    /** A primeira mensagem que já se via mantém a posição ao carregar as anteriores (RF-F005-09). */
+    @Test fun carregarMensagensAnterioresMantemAPosicao() {
+        api.mensagensResposta = Response.success(
+            (2..51).map {
+                MensagemIndividual(
+                    "M$it",
+                    CONDUTOR,
+                    PASSAGEIRO,
+                    "Mensagem $it",
+                    Instant.ofEpochSecond(it.toLong()).toString()
+                )
+            }
+        )
+        val primeira = MensagemIndividual(
+            "M1",
+            CONDUTOR,
+            PASSAGEIRO,
+            "Mensagem 1",
+            Instant.ofEpochSecond(1).toString()
+        )
+        api.mensagensPorCursor["M2"] = Response.success(listOf(primeira))
+        val vm = ConversaVm(api) { PASSAGEIRO }
+        mostrarPagina { ConversaScreen(CONDUTOR, "Carla", {}, vm, polling = false) }
+        val anterior = compose.onNodeWithText("Mensagem 2")
+        val topo = anterior.fetchSemanticsNode().positionInRoot.y
+
+        clicar("Mensagens anteriores")
+
+        assertEquals("M1", vm.mensagens.first().id)
+        assertEquals(topo, anterior.fetchSemanticsNode().positionInRoot.y, 1f)
+    }
+
+    /** A resposta de um envio conserva o texto que se escreveu entretanto (RF-F005-01). */
+    @Test fun enviarMantemORascunhoEscritoEnquantoSeEspera() {
+        val espera = CompletableDeferred<Unit>()
+        api.esperaAoEnviarMensagem = espera
+        val vm = ConversaVm(api) { PASSAGEIRO }
+        mostrarPagina { ConversaScreen(CONDUTOR, "Carla", {}, vm, polling = false) }
+        val campo = compose.onNodeWithText("Mensagem")
+        campo.performTextInput("Primeira mensagem")
+        clicar("Enviar")
+        campo.performTextReplacement("Rascunho seguinte")
+
+        compose.runOnIdle { espera.complete(Unit) }
+        compose.waitForIdle()
+
+        existe("Rascunho seguinte")
+        assertEquals("Primeira mensagem", api.corpos.single().get("conteudo").asString)
     }
 
     // ---------- Notificações e push ----------

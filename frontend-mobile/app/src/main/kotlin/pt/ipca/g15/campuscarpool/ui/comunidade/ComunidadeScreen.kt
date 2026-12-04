@@ -15,6 +15,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -73,27 +74,32 @@ fun ComunidadeScreen(
         rememberSaveable { mutableStateOf(SEPARADORES_COMUNIDADE.first()) }
 ) {
     var separador by selecao
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        // RC28-12: o título é um cabeçalho para o TalkBack.
-        Text(
-            "Campus Carpool",
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (nome in SEPARADORES_COMUNIDADE) {
-                Separador(nome, separador == nome) { separador = nome }
+    // Cada separador guarda o seu próprio estado (deslocamento e campos, como os da pesquisa):
+    // ao voltar a um separador, encontra-se como se deixou, sem herdar o deslocamento de outro.
+    val estadosDosSeparadores = rememberSaveableStateHolder()
+    estadosDosSeparadores.SaveableStateProvider(separador) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            // RC28-12: o título é um cabeçalho para o TalkBack.
+            Text(
+                "Campus Carpool",
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineMedium
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (nome in SEPARADORES_COMUNIDADE) {
+                    Separador(nome, separador == nome) { separador = nome }
+                }
             }
-        }
-        when (separador) {
-            "Pesquisa" -> PesquisaScreen(abrirViagem, abrirPerfil)
-            "Participações" -> MeusPedidosScreen(abrirViagem)
-            "Mensagens" -> MensagensScreen(abrirConversa)
-            "Notificações" -> NotificacoesScreen(abrirViagem, abrirConversa)
-            "Histórico" -> HistoricoScreen(abrirViagem)
+            when (separador) {
+                "Pesquisa" -> PesquisaScreen(abrirViagem, abrirPerfil)
+                "Participações" -> MeusPedidosScreen(abrirViagem)
+                "Mensagens" -> MensagensScreen(abrirConversa)
+                "Notificações" -> NotificacoesScreen(abrirViagem, abrirConversa)
+                "Histórico" -> HistoricoScreen(abrirViagem)
+            }
         }
     }
 }

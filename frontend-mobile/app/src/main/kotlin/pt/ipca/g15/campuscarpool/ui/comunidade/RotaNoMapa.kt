@@ -30,37 +30,23 @@ data class MarcadorDoMapa(
  * (RC23-17; antes só dizia «Ponto N»).
  */
 fun marcadoresDoMapa(rota: RotaDaViagem): List<MarcadorDoMapa> =
-    rota.pontosOrdenados.orEmpty().mapIndexedNotNull { indice, original ->
-        // A resposta legada não incluía `ordem`; o Gson preenchia todos os pontos com 0.
-        // A lista já vem ordenada pelo backend, por isso o índice mantém números únicos.
-        val p = original.copy(ordem = indice)
+    rota.pontosOrdenados.orEmpty().mapNotNull { p ->
         coordenada(p.latitude, p.longitude)?.let { posicao ->
             MarcadorDoMapa(posicao, numeroDoPonto(p), textoDoPonto(p), ePartidaOuDestino(p))
         }
     }
 
-/** Linha do mapa: geometria da API ou, em respostas antigas, retas entre pontos coordenados. */
-fun linhaDoMapa(rota: RotaDaViagem): List<GeoPoint> {
-    val geometria = rota.geometria.orEmpty().mapNotNull { par ->
-        // Um par com outro tamanho não é uma coordenada: ignora-se.
-        if (par.size != 2) null else coordenada(par[0], par[1])
-    }
-    if (geometria.size >= 2) return geometria
-    return rota.pontosOrdenados.orEmpty().mapNotNull { coordenada(it.latitude, it.longitude) }
+/** Linha a desenhar: cada elemento de `geometria` é um par [latitude, longitude]. */
+fun linhaDoMapa(rota: RotaDaViagem): List<GeoPoint> = rota.geometria.orEmpty().mapNotNull { par ->
+    // Um par com outro tamanho não é uma coordenada: ignora-se.
+    if (par.size != 2) null else coordenada(par[0], par[1])
 }
-
-/** Sem dois pontos válidos da geometria rodoviária, o mapa só pode desenhar uma aproximação. */
-fun tracadoAproximado(rota: RotaDaViagem): Boolean = rota.geometriaAproximada ||
-    rota.geometria.orEmpty().count { par ->
-        par.size == 2 && coordenada(par[0], par[1]) != null
-    } < 2
 
 /** Nome de cada tipo de ponto da API para o utilizador (o mesmo do web). */
 private val NOME_DO_TIPO = mapOf(
     "Origem" to "Partida",
     "Recolha" to "Recolha de passageiro",
     "DestinoPassageiro" to "Saída de passageiro",
-    "Destino" to "Destino",
     "DestinoViagem" to "Destino"
 )
 
@@ -81,8 +67,7 @@ fun nomeDoTipo(p: PontoDaRota): String = NOME_DO_TIPO[p.tipo] ?: p.tipo
  * Verdadeiro para a partida e o destino da viagem, que têm o nó escuro (no mapa e na lista);
  * falso para os pontos dos passageiros (recolhas e saídas), com o nó branco (desenho A, 8b).
  */
-fun ePartidaOuDestino(p: PontoDaRota): Boolean =
-    p.tipo == "Origem" || p.tipo == "Destino" || p.tipo == "DestinoViagem"
+fun ePartidaOuDestino(p: PontoDaRota): Boolean = p.tipo == "Origem" || p.tipo == "DestinoViagem"
 
 /**
  * Texto de um ponto, por exemplo «1. Braga (Partida)»: o que aparece ao tocar no marcador e o que
@@ -92,7 +77,7 @@ fun textoDoPonto(p: PontoDaRota): String = "${numeroDoPonto(p)}. ${p.local} (${n
 
 /** Texto por baixo do mapa: diz se a linha é o traçado rodoviário ou só retas aproximadas. */
 fun legendaDaRota(rota: RotaDaViagem): String {
-    val tracado = if (tracadoAproximado(rota)) {
+    val tracado = if (rota.geometriaAproximada) {
         "Traçado aproximado (linha reta entre os pontos)."
     } else {
         "Traçado rodoviário da rota."

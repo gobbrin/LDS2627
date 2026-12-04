@@ -675,4 +675,26 @@ public sealed class ParticipacoesGestaoIntegrationTests
         Assert.Single(fila.Notificacoes);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(0)]
+    /// <summary>
+    /// RF-F002-13 / RF-F004-17 (I112): cancelar um aceite com os lugares guardados a não bater com os aceites dá 409 e
+    /// não muda nada. Com 2 lugares oferecidos e 1 aceite, o certo era 1 disponível; o teste guarda 2 ou 0.
+    /// </summary>
+    public async Task I112_160_CancelarAceiteComLugaresInconsistentes_Da409ENaoAltera(int lugaresGuardados)
+    {
+        using var f = new Fixture();
+        var condutor = await f.CriarUtilizador();
+        var passageiro = await f.CriarUtilizador();
+        var viagem = await f.CriarViagem(condutor.Id, lugaresOferecidos: 2, lugaresDisponiveis: lugaresGuardados);
+        var aceite = await f.CriarParticipacao(viagem.Id, passageiro.Id, EstadoParticipacao.Aceite);
+
+        var resultado = await CriarController(f.Db, passageiro.Id).Cancelar(aceite.Id, default);
+
+        // O erro de integridade não é corrigido em silêncio: o aceite e os lugares ficam como estavam.
+        RespostasDeErro.AssertErro(resultado, 409, "A capacidade da viagem está inconsistente.");
+        Assert.Equal(EstadoParticipacao.Aceite, (await f.Db.Participacoes.FindAsync(aceite.Id))!.Estado);
+        Assert.Equal(lugaresGuardados, (await f.Db.Viagens.FindAsync(viagem.Id))!.LugaresDisponiveis);
+    }
 }

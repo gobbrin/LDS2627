@@ -71,7 +71,8 @@ class AndroidSessionStore(context: Context) : SessionStore {
         }
     }
 
-    // Apaga os dados da sessão.
+    // Apaga os dados da sessão. Se a gravação falhar, apaga a chave, para o conteúdo cifrado
+    // que fique nas preferências já não se poder decifrar.
     override fun limpar() {
         if (!prefs.edit().clear().commit()) {
             // Se a remoção falhar, inutiliza a chave para impedir recuperação do token.

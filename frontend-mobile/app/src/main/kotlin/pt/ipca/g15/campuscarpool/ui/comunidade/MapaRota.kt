@@ -63,8 +63,9 @@ import pt.ipca.g15.campuscarpool.ui.CINZENTO_TEXTO
 fun MapaRota(rota: RotaDaViagem) {
     val marcadores = remember(rota) { marcadoresDoMapa(rota) }
     val linha = remember(rota) { linhaDoMapa(rota) }
-    // Cor escura do tema (#173C33), a mesma da lista dos pontos e da linha das viagens.
-    val corEscura = MaterialTheme.colorScheme.primary.toArgb()
+    // Cor escura fixa do percurso (#173C33), a mesma da lista dos pontos; não segue o tema, para
+    // os números brancos dos nós continuarem legíveis no tema escuro.
+    val corEscura = COR_DO_PERCURSO.toArgb()
     var mapa by remember { mutableStateOf<MapView?>(null) }
     // Última rota desenhada: o `update` corre em cada recomposição do ecrã, mas só se redesenha
     // (e volta a enquadrar) quando a rota muda; assim não se desfaz o arrasto nem o zoom do
@@ -97,7 +98,7 @@ fun MapaRota(rota: RotaDaViagem) {
         },
         update = { m ->
             if (desenhada.rota != rota) {
-                desenharRota(m, marcadores, linha, tracadoAproximado(rota), corEscura)
+                desenharRota(m, marcadores, linha, rota.geometriaAproximada, corEscura)
                 desenhada.rota = rota
             }
         }
@@ -228,10 +229,12 @@ private fun iconeDoPonto(
  */
 @Composable
 fun LinhaDosPontos(pontos: List<PontoDaRota>) {
-    val corEscura = MaterialTheme.colorScheme.primary
+    // Preenchimento dos nós e números: a cor fixa do percurso, legível nos dois temas. Troço e
+    // contorno: a cor principal do tema, que se destaca do fundo também no tema escuro.
+    val corEscura = COR_DO_PERCURSO
+    val corDaLinha = MaterialTheme.colorScheme.primary
     Column {
-        pontos.forEachIndexed { i, original ->
-            val p = original.copy(ordem = i)
+        pontos.forEachIndexed { i, p ->
             val ultimo = i == pontos.lastIndex
             Row(
                 // A altura mínima dos textos dá à coluna do nó a mesma altura, para o troço da
@@ -248,8 +251,8 @@ fun LinhaDosPontos(pontos: List<PontoDaRota>) {
                     Modifier.fillMaxHeight(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    NoDoPonto(numeroDoPonto(p), ePartidaOuDestino(p), corEscura)
-                    if (!ultimo) Box(Modifier.width(3.dp).weight(1f).background(corEscura))
+                    NoDoPonto(numeroDoPonto(p), ePartidaOuDestino(p), corEscura, corDaLinha)
+                    if (!ultimo) Box(Modifier.width(3.dp).weight(1f).background(corDaLinha))
                 }
                 // O espaço por baixo do texto é o comprimento do troço entre dois nós.
                 Column(Modifier.padding(bottom = if (ultimo) 0.dp else 18.dp)) {
@@ -267,17 +270,18 @@ fun LinhaDosPontos(pontos: List<PontoDaRota>) {
 
 /**
  * Nó numerado da lista dos pontos, igual ao ícone do marcador (`iconeDoPonto`): círculo de 27 dp,
- * contorno escuro de 3 dp, fundo escuro e número branco na partida e no destino (`extremo`),
- * fundo branco e número escuro nos outros. O número tem tamanho fixo (12 dp, não ampliado com o
- * texto do sistema) para caber sempre no círculo, como no marcador; o TalkBack lê o ponto inteiro.
+ * contorno de 3 dp na cor principal do tema (`corDoContorno`), fundo escuro (`corEscura`) e
+ * número branco na partida e no destino (`extremo`), fundo branco e número escuro nos outros.
+ * O número tem tamanho fixo (12 dp, não ampliado com o texto do sistema) para caber sempre no
+ * círculo, como no marcador; o TalkBack lê o ponto inteiro.
  */
 @Composable
-private fun NoDoPonto(numero: Int, extremo: Boolean, corEscura: Color) {
+private fun NoDoPonto(numero: Int, extremo: Boolean, corEscura: Color, corDoContorno: Color) {
     val tamanhoDoNumero = with(LocalDensity.current) { 12.dp.toSp() }
     Box(
         Modifier.size(27.dp)
             .background(if (extremo) corEscura else Color.White, CircleShape)
-            .border(3.dp, corEscura, CircleShape),
+            .border(3.dp, corDoContorno, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -288,3 +292,9 @@ private fun NoDoPonto(numero: Int, extremo: Boolean, corEscura: Color) {
         )
     }
 }
+
+/**
+ * Cor escura do percurso (marcadores e linha do mapa, preenchimento e números dos nós da lista), igual nos temas claro e escuro: com
+ * a cor principal do tema escuro (clara), os números brancos ficavam com contraste de ~1,7:1.
+ */
+private val COR_DO_PERCURSO = Color(0xFF173C33)
