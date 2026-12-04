@@ -47,6 +47,10 @@ public sealed class ParticipacaoService(
 
     private static readonly Erro SemCapacidade = new(TipoErro.Conflito, "Sem lugares disponíveis.");
     private static readonly Erro LugaresInconsistentes = new(TipoErro.Conflito, "A capacidade da viagem está inconsistente.");
+    private static readonly Erro RotaIndisponivel = new(
+        TipoErro.ServicoIndisponivel,
+        "Serviço de mapas indisponível: não foi possível recalcular a rota.");
+
     // As regras do pedido antes de gravar; as mesmas da simulação do passageiro (POST /viagens/{id}/simular-pedido).
     private readonly PreparacaoDePedido preparacao = new(repositorioParticipacoes, mapas);
 
@@ -160,15 +164,14 @@ public sealed class ParticipacaoService(
         if (!viagem.TemLugarLivre)
             return SemCapacidade;
 
-        // RF-F008-05 / P-19: tenta recalcular a rota antes de aceitar. Uma falha dos mapas não deve bloquear a decisão
-        // do condutor: aceita-se o pedido, invalida-se a rota guardada e a consulta seguinte tenta recalculá-la de novo.
-        // Sem paragens novas, a rota guardada continua certa e não se chamam os mapas (decisão de 16/11, I112).
+        // RF-F008-05 / P-19: um pedido com paragens novas recalcula a rota; sem o Serviço de Mapas é recusado e nada
+        // muda. Sem paragens novas a rota guardada continua certa e não se chamam os mapas (decisão de 16/11, I112).
         if (RotaService.AcrescentaParagens(viagem, participacao))
         {
             bool rotaAtualizada = await rotaService.RecalcularAsync(viagem, [.. aceites, participacao], ct);
 
             if (!rotaAtualizada)
-                viagem.MarcarRotaPorRecalcular();
+                return RotaIndisponivel;
         }
 
         participacao.Aceitar(DateTime.UtcNow);

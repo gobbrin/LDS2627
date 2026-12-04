@@ -122,7 +122,8 @@ private fun ligacaoSignalR(endereco: String, aoEvento: () -> Unit): LigacaoHub {
         conexao.on(nome, { _: JsonObject -> aoEvento() }, JsonObject::class.java)
     }
     return object : LigacaoHub {
-        // Espera pela ligação ao hub no máximo LIMITE_DA_LIGACAO_S segundos; se não ligar, lança TimeoutException.
+        // Espera pela ligação ao hub no máximo LIMITE_DA_LIGACAO_S segundos. Se o prazo acabar sem ligar,
+        // lança TimeoutException; um erro da própria ligação sai com a exceção do cliente SignalR.
         override fun iniciar() {
             // blockingAwait com limite devolve false se o tempo acabar sem ligar.
             val ligou = conexao.start().blockingAwait(LIMITE_DA_LIGACAO_S, TimeUnit.SECONDS)

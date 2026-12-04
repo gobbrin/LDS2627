@@ -44,6 +44,7 @@ public sealed class RestricoesBaseDeDadosTests : IDisposable
 
     public void Dispose() => _app.Dispose();
 
+    /// <summary>Confirma no esquema que cada tabela conserva a coluna atual e perdeu a descontinuada (RF-F005-05, RF-F005-09).</summary>
     [Theory]
     [InlineData("Avisos", "CondutorId", "ViagemId")]
     [InlineData("Mensagens", "ViagemId", "RemetenteId")]
@@ -56,7 +57,7 @@ public sealed class RestricoesBaseDeDadosTests : IDisposable
             try
             {
                 using var comando = ligacao.CreateCommand();
-                // Nomes de tabela fixos nos InlineData. A leitura de metadados não precisa de dados.
+                // A tabela vem dos dados do teste; basta ler os nomes das colunas.
                 comando.CommandText = $"SELECT * FROM {tabela} WHERE 1 = 0";
                 using var leitor = comando.ExecuteReader();
                 return Enumerable.Range(0, leitor.FieldCount).Select(leitor.GetName).ToArray();
@@ -66,8 +67,9 @@ public sealed class RestricoesBaseDeDadosTests : IDisposable
                 db.Database.CloseConnection();
             }
         });
-        Assert.Contains(mantida, colunas);
-        Assert.DoesNotContain(removida, colunas);
+
+        Assert.Contains(mantida, colunas, StringComparer.OrdinalIgnoreCase);
+        Assert.DoesNotContain(removida, colunas, StringComparer.OrdinalIgnoreCase);
     }
 
     [Theory]

@@ -213,13 +213,18 @@ import { PesquisaApi } from './pesquisa-api';
               <!-- RC24-11: viagem que não aceita pedidos diz porquê, em vez de oferecer o pedido. -->
               <p>{{ motivo }}</p>
             } @else {
-              <p><a [routerLink]="['/participacoes', id]">Pedir participação</a></p>
+              <div class="acoes">
+                <a class="button primary" [routerLink]="['/participacoes', id]"
+                  >Pedir participação</a
+                >
+              </div>
             }
-            <!-- Ligações com o aspeto de botões: «Contactar condutor» é a ação principal. -->
+            <!-- «Contactar condutor» só é a ação principal quando não há «Pedir participação» acima. -->
             <div class="acoes">
               @if (!condutor(v)) {
                 <a
-                  class="button primary"
+                  class="button"
+                  [class.primary]="v.minhaParticipacao || semPedidos(v)"
                   routerLink="/mensagens"
                   [queryParams]="{ destinatario: v.condutorId }"
                   >Contactar condutor</a

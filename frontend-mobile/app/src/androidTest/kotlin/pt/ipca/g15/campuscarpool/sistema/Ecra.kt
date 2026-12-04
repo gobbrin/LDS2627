@@ -28,15 +28,21 @@ import pt.ipca.g15.campuscarpool.CampusCarpoolApplication
 const val ESPERA_MAXIMA = 15_000L
 
 /** Espera até haver no ecrã pelo menos um elemento com este texto exato. */
-fun ComposeTestRule.esperarTexto(texto: String) {
-    waitUntil(ESPERA_MAXIMA) {
-        onAllNodesWithText(texto).fetchSemanticsNodes().isNotEmpty()
-    }
-}
+fun ComposeTestRule.esperarTexto(texto: String) = esperarElemento(hasText(texto))
 
-/** Espera até haver no ecrã pelo menos um elemento cujo texto contém `texto`. */
-fun ComposeTestRule.esperarTextoQueContem(texto: String) {
-    waitUntil(ESPERA_MAXIMA) { haTextoQueContem(texto) }
+/** Espera até haver no ecrã um elemento cujo texto contém `texto`. */
+fun ComposeTestRule.esperarTextoQueContem(texto: String) =
+    esperarElemento(hasText(texto, substring = true))
+
+/**
+ * Espera (até `ESPERA_MAXIMA`) que haja no ecrã um elemento que satisfaça `criterio`. Logo depois
+ * de uma ligação externa ou de um toque num push, a app pode ainda não ter ecrã nenhum por um
+ * instante: a espera continua (`atLeastOneRootRequired = false`) em vez de falhar à primeira leitura.
+ */
+private fun ComposeTestRule.esperarElemento(criterio: SemanticsMatcher) {
+    waitUntil(ESPERA_MAXIMA) {
+        onAllNodes(criterio).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    }
 }
 
 /** Espera até deixar de haver no ecrã elementos cujo texto contém `texto`. */
@@ -51,6 +57,13 @@ fun ComposeTestRule.haTextoQueContem(texto: String): Boolean =
 /** Verdadeiro se algum elemento do ecrã tem exatamente este texto. */
 fun ComposeTestRule.haTexto(texto: String): Boolean =
     onAllNodesWithText(texto).fetchSemanticsNodes().isNotEmpty()
+
+/**
+ * Verdadeiro se algum elemento do ecrã tem esta `testTag`. Serve para saber em que ecrã se está
+ * quando o texto se repete (desde o redesign, o início também tem «Criar viagem»).
+ */
+fun ComposeTestRule.haEtiqueta(tag: String): Boolean =
+    onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
 /**
  * Espera até o campo com esta `testTag` ficar vazio. No ecrã de entrada, a app apaga a
@@ -90,7 +103,7 @@ fun ComposeTestRule.tocarNaEtiqueta(tag: String) = tocarQuandoAparecer(hasTestTa
  * aparece depois de a lista «As minhas viagens» carregar); a espera do Compose não conta com ela.
  */
 private fun ComposeTestRule.tocarQuandoAparecer(criterio: SemanticsMatcher) {
-    waitUntil(ESPERA_MAXIMA) { onAllNodes(criterio).fetchSemanticsNodes().isNotEmpty() }
+    esperarElemento(criterio)
     tocarEm(onNode(criterio))
 }
 

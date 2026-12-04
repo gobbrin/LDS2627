@@ -226,7 +226,7 @@ data class ViagemHistorico(
 /** Pedido no histórico (efetuado ou recebido). Um ponto a null é o extremo da viagem. */
 data class PedidoHistorico(
     val id: String,
-    val viagemId: String?,
+    val viagemId: String,
     val origem: String,
     val destino: String,
     val partidaEm: String,

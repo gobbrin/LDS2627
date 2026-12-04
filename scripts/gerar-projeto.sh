@@ -35,6 +35,18 @@ copiar_ficheiros() { # origem destino (só os ficheiros do primeiro nível)
   find "$TMP/$1" -maxdepth 1 -type f -exec cp -a {} "$2/" \;
   echo "  $1/* -> ${2#"$DEST"/}"
 }
+copiar_versao_recente() { # origem destino (só os ficheiros da versão -vNN mais alta)
+  # Ex.: com ...-v01.md, ...-v01.pdf, ...-v02.md e ...-v02.pdf copia só os da v02;
+  # as versões anteriores ficam no histórico do git, fora do pacote.
+  [ -d "$TMP/$1" ] || return 0
+  local versao
+  versao=$(find "$TMP/$1" -maxdepth 1 -type f -name '*-v[0-9][0-9].*' \
+    | sed -E 's/.*-(v[0-9]{2})\.[^.]+$/\1/' | sort | tail -1)
+  [ -n "$versao" ] || return 0
+  mkdir -p "$2"
+  find "$TMP/$1" -maxdepth 1 -type f -name "*-$versao.*" -exec cp -a {} "$2/" \;
+  echo "  $1/*-$versao.* -> ${2#"$DEST"/}"
+}
 
 echo "A gerar $DEST a partir de $REF ($(git -C "$RAIZ" rev-parse --short "$REF"))"
 copiar_pasta backend                    "$T/04.12-backend/$M-v${VERSAO_BACKEND:-$V}"
@@ -48,12 +60,17 @@ copiar_ficheiros docs/frontend-web/testes-de-sistema     "$Q/03.02-frontend-web/
 copiar_ficheiros docs/frontend-mobile/plano-de-testes    "$Q/03.03-frontend-mobile/03.03.01-plano-de-testes"
 copiar_ficheiros docs/frontend-mobile/testes-de-sistema  "$Q/03.03-frontend-mobile/03.03.02-testes-de-sistema"
 
-# Incrementos S08/S09
-copiar_ficheiros docs/frontend-web/testes-de-aceitacao "$Q/03.02-frontend-web/03.02.03-testes-de-aceitacao"
-copiar_ficheiros docs/frontend-web/analise-estatica "$Q/03.02-frontend-web/03.02.06-analise-estatica"
-copiar_ficheiros docs/frontend-mobile/testes-de-aceitacao "$Q/03.03-frontend-mobile/03.03.03-testes-de-aceitacao"
+# Incrementos S08/S09: especificações de aceitação, só a versão mais recente
+copiar_versao_recente docs/frontend-web/testes-de-aceitacao    "$Q/03.02-frontend-web/03.02.03-testes-de-aceitacao"
+copiar_versao_recente docs/frontend-mobile/testes-de-aceitacao "$Q/03.03-frontend-mobile/03.03.03-testes-de-aceitacao"
+
+# Relatórios de análise estática (I089 web, I094 mobile)
+mkdir -p "$Q/03.02-frontend-web/03.02.06-analise-estatica"
+for f in "$TMP/frontend-web/docs/"I089-analise-estatica.*; do [ ! -f "$f" ] || cp -a "$f" "$Q/03.02-frontend-web/03.02.06-analise-estatica/"; done
 mkdir -p "$Q/03.03-frontend-mobile/03.03.06-analise-estatica"
-for f in "$TMP/frontend-mobile/docs/"I094-analise-estatica*; do [ ! -f "$f" ] || cp -a "$f" "$Q/03.03-frontend-mobile/03.03.06-analise-estatica/"; done
+for f in "$TMP/frontend-mobile/docs/"I094-analise-estatica.*; do [ ! -f "$f" ] || cp -a "$f" "$Q/03.03-frontend-mobile/03.03.06-analise-estatica/"; done
+
+# Descrição da pipeline CI/CD (I096)
 copiar_ficheiros docs/ci "$T/04.16-ci-cd/$M-v${VERSAO_CICD:-$V}"
 
 echo "Feito. Os documentos de gestão, de processo e os PDF assinados não estão no repositório:"

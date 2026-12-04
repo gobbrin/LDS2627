@@ -17,12 +17,36 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import java.time.Instant
 import pt.ipca.g15.campuscarpool.R
 import pt.ipca.g15.campuscarpool.domain.DataHoraFormatter
 import pt.ipca.g15.campuscarpool.domain.model.ViagemDoCondutor
 import pt.ipca.g15.campuscarpool.ui.CartaoCampus
 import pt.ipca.g15.campuscarpool.ui.PercursoCampus
 import pt.ipca.g15.campuscarpool.ui.Subtitulo
+
+/**
+ * Escolhe as viagens do resumo «Próximas viagens que ofereces» do início: só as que ainda não
+ * partiram (a lista do condutor pode ter viagens ativas com a hora já passada), por ordem de
+ * partida, no máximo `limite`. Uma data que não se consiga ler fica de fora.
+ */
+fun proximasViagens(
+    viagens: List<ViagemDoCondutor>,
+    agora: Instant = Instant.now(),
+    limite: Int = 2
+): List<ViagemDoCondutor> {
+    // Hora de partida de uma viagem (a mesma leitura das datas da API); null se não for válida.
+    fun partida(v: ViagemDoCondutor): Instant? = DataHoraFormatter.instanteDe(v.partidaEm)
+    return viagens
+        .filter { partida(it)?.isAfter(agora) == true }
+        .sortedBy { partida(it) }
+        .take(limite)
+}
+
+/**
+ * Ecrã inicial: entrada e registo para visitantes; com sessão, a saudação, os atalhos para
+ * pesquisar e criar viagens e o resumo das próximas viagens oferecidas (`proximasViagens`).
+ */
 @Composable fun InicioScreen(
     autenticado: Boolean,
     entrar: () -> Unit,

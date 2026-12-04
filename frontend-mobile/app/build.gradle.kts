@@ -12,7 +12,7 @@ val apiUrl = providers.gradleProperty(
     "campusApiUrl"
 ).orElse(providers.environmentVariable("CAMPUS_API_URL"))
     .orElse(
-        "http://localhost:5100/api/v1/"
+        "https://campuscarpool-g15-api.azurewebsites.net/api/v1/"
     )
 val endpoint = URI(apiUrl.get())
 require(

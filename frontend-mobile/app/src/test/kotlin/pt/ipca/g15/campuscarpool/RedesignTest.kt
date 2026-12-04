@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -18,6 +19,7 @@ import pt.ipca.g15.campuscarpool.domain.model.ViagemDoCondutor
 import pt.ipca.g15.campuscarpool.ui.CampoTexto
 import pt.ipca.g15.campuscarpool.ui.CampusTheme
 import pt.ipca.g15.campuscarpool.ui.inicio.InicioScreen
+import pt.ipca.g15.campuscarpool.ui.inicio.proximasViagens
 
 @RunWith(RobolectricTestRunner::class)
 class RedesignTest {
@@ -64,5 +66,22 @@ class RedesignTest {
         compose.onNodeWithText("Próximas viagens que ofereces").performScrollTo().assertExists()
         assertEquals(1, pesquisas)
         assertEquals(1, criacoes)
+    }
+
+    /** O resumo do início deixa de fora as viagens já partidas e mostra as 2 mais próximas. */
+    @Test fun proximasViagensIgnoraAsJaPartidasEOrdenaPelaPartida() {
+        val agora = Instant.parse("2027-01-02T12:00:00Z")
+        fun viagem(id: String, partida: String) = ViagemDoCondutor(id, "A", "B", partida, 3, 3)
+        val viagens = listOf(
+            viagem("partida", "2027-01-02T11:00:00Z"),
+            viagem("depois", "2027-01-04T08:00:00Z"),
+            viagem("invalida", "sem data"),
+            viagem("primeira", "2027-01-02T13:00:00Z"),
+            viagem("terceira", "2027-01-05T08:00:00Z")
+        )
+        assertEquals(
+            listOf("primeira", "depois"),
+            proximasViagens(viagens, agora).map { it.id }
+        )
     }
 }

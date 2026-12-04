@@ -328,13 +328,15 @@ class ComunidadeViewModelsTest {
         assertFalse(vm.haMais)
     }
 
-    @Test fun mensagemParaSiProprioNaoChamaAApi() = runTest(despachante) {
+    @Test fun conversaConsigoProprioNaoChamaAApi() = runTest(despachante) {
         val vm = ConversaVm(api) { PASSAGEIRO }
         vm.abrir(PASSAGEIRO)
         runCurrent()
         vm.enviar("Olá") {}
+        vm.atualizar()
         runCurrent()
-        assertFalse("POST mensagens" in api.pedidos)
+        assertTrue(api.pedidos.isEmpty())
+        assertEquals("Não podes consultar uma conversa contigo próprio.", vm.erro)
     }
 
     @Test fun mensagemEnviaSoDestinatarioEConteudo() = runTest(despachante) {
@@ -346,6 +348,18 @@ class ComunidadeViewModelsTest {
         val corpo = api.corpos.single()
         assertEquals(setOf("destinatarioId", "conteudo"), corpo.keySet())
         assertEquals("Olá", corpo.get("conteudo").asString)
+    }
+
+    @Test fun enviarAceitaMilCaracteresAposRemoverEspacos() = runTest(despachante) {
+        val vm = ConversaVm(api) { PASSAGEIRO }
+        vm.abrir(CONDUTOR)
+        runCurrent()
+        val texto = "x".repeat(1000)
+        vm.enviar(" $texto ") {}
+        runCurrent()
+        vm.enviar(texto + "x") {}
+        runCurrent()
+        assertEquals(texto, api.corpos.single().get("conteudo").asString)
     }
 
     /** RNF-SEG-12: o texto com «<» vai tal e qual no POST; a app não o escapa nem o altera. */
@@ -416,68 +430,84 @@ class ComunidadeViewModelsTest {
         assertEquals(52, vm.mensagens.size)
     }
 
-    @Test fun pollingRecuperaDuasPaginasEmFaltaERepeteAposUmaFalha() = runTest(despachante) {
-        fun pagina(inicio: Int, fim: Int) = (inicio..fim).map {
-            MensagemIndividual(
-                "M$it",
-                CONDUTOR,
-                PASSAGEIRO,
-                "m$it",
-                Instant.ofEpochSecond(it.toLong()).toString()
-            )
-        }
-        val vm = ConversaVm(api) { PASSAGEIRO }
-        api.mensagensResposta = Response.success(pagina(1, 2))
-        vm.abrir(CONDUTOR)
-        runCurrent()
-        api.mensagensResposta = Response.success(pagina(63, 112))
-        api.mensagensPorCursor["M63"] = erroDaApi(503, "Indisponível")
-        vm.atualizar()
-        runCurrent()
-        assertEquals(listOf("M1", "M2"), vm.mensagens.map { it.id })
-        api.mensagensPorCursor["M63"] = Response.success(pagina(13, 62))
-        api.mensagensPorCursor["M13"] = Response.success(pagina(1, 12))
-        vm.atualizar()
-        runCurrent()
-        assertEquals((1..112).map { "M$it" }, vm.mensagens.map { it.id })
+    /** Página de teste com uma mensagem por segundo, da mais antiga para a mais recente. */
+    private fun paginaDeMensagens(inicio: Int, fim: Int) = (inicio..fim).map {
+        MensagemIndividual(
+            "M$it",
+            CONDUTOR,
+            PASSAGEIRO,
+            "m$it",
+            Instant.ofEpochSecond(it.toLong()).toString()
+        )
     }
 
-    @Test fun marcarTodasComFalhaPreservaOCaixaEExplicaOErro() = runTest(despachante) {
-        val vm = NotificacoesVm(api) { PASSAGEIRO }
-        vm.carregar()
-        runCurrent()
-        val caixa = vm.caixa
-        api.respostaLerTodas = erroDaApi(503, "Indisponível")
-        vm.todas()
-        runCurrent()
-        assertTrue(vm.erro.isNotBlank())
-        assertEquals(caixa, vm.caixa)
-        assertEquals(1, api.pedidos.count { it == "PUT notificacoes/ler-todas" })
-    }
-
-    @Test fun enviarAceitaMilCaracteresAposRemoverEspacos() = runTest(despachante) {
+    @Test fun pollingRecuperaAsPaginasEmFaltaERepeteAposUmaFalha() = runTest(despachante) {
         val vm = ConversaVm(api) { PASSAGEIRO }
+        api.mensagensResposta = Response.success(paginaDeMensagens(2, 51))
+        api.mensagensPorCursor["M2"] = Response.success(paginaDeMensagens(1, 1))
         vm.abrir(CONDUTOR)
         runCurrent()
-        val texto = "x".repeat(1000)
-        vm.enviar(" $texto ") {}
+        vm.anteriores()
         runCurrent()
-        vm.enviar(texto + "x") {}
+
+        api.mensagensResposta = Response.success(paginaDeMensagens(111, 160))
+        api.mensagensPorCursor["M111"] = Response.success(paginaDeMensagens(61, 110))
+        api.mensagensPorCursor["M61"] = erroDaApi(503, "Indisponível")
+        vm.atualizar()
         runCurrent()
-        assertEquals(texto, api.corpos.single().get("conteudo").asString)
+        assertEquals((1..51).map { "M$it" }, vm.mensagens.map { it.id })
+        assertEquals("", vm.erro)
+
+        api.mensagensPorCursor["M61"] = Response.success(paginaDeMensagens(11, 60))
+        vm.atualizar()
+        runCurrent()
+        assertEquals(
+            listOf(
+                "GET mensagens/conversa/$CONDUTOR?antesDe=M111",
+                "GET mensagens/conversa/$CONDUTOR?antesDe=M61"
+            ),
+            api.pedidos.takeLast(2)
+        )
+        assertEquals((1..160).map { "M$it" }, vm.mensagens.map { it.id })
+        assertFalse(vm.haAnteriores)
     }
 
     @Test fun primeiraRajadaNumaConversaVaziaTambemPercorreOCursor() = runTest(despachante) {
         val vm = ConversaVm(api) { PASSAGEIRO }
         vm.abrir(CONDUTOR)
         runCurrent()
-        fun mensagem(n: Int) = MensagemIndividual("M$n", CONDUTOR, PASSAGEIRO, "m$n", "")
-        api.mensagensResposta = Response.success((11..60).map(::mensagem))
-        api.mensagensPorCursor["M11"] = Response.success((1..10).map(::mensagem))
+        api.mensagensResposta = Response.success(paginaDeMensagens(11, 60))
+        api.mensagensPorCursor["M11"] = Response.success(paginaDeMensagens(1, 10))
         vm.atualizar()
         runCurrent()
+        assertEquals("GET mensagens/conversa/$CONDUTOR?antesDe=M11", api.pedidos.last())
         assertEquals((1..60).map { "M$it" }, vm.mensagens.map { it.id })
         assertFalse(vm.haAnteriores)
+    }
+
+    @Test
+    fun pollingNaoDuplicaUmaConsultaNemAlteraAConversaAbertaEntretanto() = runTest(despachante) {
+        val vm = ConversaVm(api) { PASSAGEIRO }
+        vm.abrir(CONDUTOR, "Carla")
+        runCurrent()
+        val espera = CompletableDeferred<Unit>()
+        api.esperaAoLerMensagens = espera
+        api.mensagensResposta = Response.success(paginaDeMensagens(1, 1))
+        vm.atualizar()
+        runCurrent()
+        vm.atualizar()
+        runCurrent()
+        assertEquals(2, api.pedidos.size) // A leitura inicial e a consulta pendente.
+
+        api.esperaAoLerMensagens = null
+        api.mensagensResposta = Response.success(emptyList())
+        vm.abrir("OUTRO", "Rui")
+        runCurrent()
+        espera.complete(Unit)
+        runCurrent()
+        assertEquals("Rui", vm.nome)
+        assertTrue(vm.lida)
+        assertTrue(vm.mensagens.isEmpty())
     }
 
     @Test fun pollingQueFalhaNaoMostraErro() = runTest(despachante) {

@@ -10,8 +10,6 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import pt.ipca.g15.campuscarpool.data.remote.AlteracaoAvaliacao
@@ -69,22 +67,6 @@ class ComunidadeContratoTest {
         assertEquals("/api/v1/mensagens/conversas?pagina=2&tamanho=20", server.takeRequest().path)
     }
 
-    /** Compatibilidade recuperada da V2: a API publicada pode ainda devolver só o array. */
-    @Test fun conversasAceitamArrayLegadoDaApi() = runBlocking {
-        resposta(
-            200,
-            "[{\"outroUtilizadorId\":\"B\",\"outroUtilizadorNome\":\"Rui\"," +
-                "\"ultimaMensagemId\":\"M1\",\"ultimaMensagem\":\"Olá\"," +
-                "\"ultimaMensagemEm\":\"2026-11-20T10:00:00Z\"}]"
-        )
-        val envelope = api.conversas().body()!!
-        assertEquals(1, envelope.total)
-        assertEquals(1, envelope.pagina)
-        assertEquals(1, envelope.tamanho)
-        assertEquals("Rui", envelope.conversas!!.single().outroUtilizadorNome)
-        assertEquals("/api/v1/mensagens/conversas?pagina=1&tamanho=20", server.takeRequest().path)
-    }
-
     @Test fun bilheteDoHubUsaPostComOTokenDaSessao() = runBlocking {
         resposta(200, "{\"bilhete\":\"b-123\",\"expiraEm\":\"2026-11-20T10:00:30Z\"}")
         val bilhete = api.bilheteHub().body()!!
@@ -132,23 +114,6 @@ class ComunidadeContratoTest {
         assertEquals("/api/v1/rotas/viagens/V1", server.takeRequest().path)
     }
 
-    @Test fun rotaLegadaLeCoordenadasAninhadasEPermiteRetaAproximada() = runBlocking {
-        resposta(
-            200,
-            "{\"pontosOrdenados\":[" +
-                "{\"tipo\":\"Origem\",\"local\":\"Porto\",\"coordenadas\":{" +
-                "\"latitude\":41.15,\"longitude\":-8.61}}," +
-                "{\"tipo\":\"DestinoViagem\",\"local\":\"Felgueiras\"," +
-                "\"coordenadas\":{\"latitude\":41.37,\"longitude\":-8.20}}]}"
-        )
-        val rota = api.rota("V1").body()!!
-        assertEquals(listOf(0, 1), rota.pontosOrdenados!!.map { it.ordem })
-        assertEquals(41.15, rota.pontosOrdenados[0].latitude!!, 0.001)
-        assertEquals(-8.20, rota.pontosOrdenados[1].longitude!!, 0.001)
-        assertTrue(rota.geometriaAproximada)
-        assertEquals("/api/v1/rotas/viagens/V1", server.takeRequest().path)
-    }
-
     @Test fun pedidoSemDestinoNaoEnviaOCampoANull() = runBlocking {
         resposta(201, "{\"id\":\"R1\",\"estado\":\"Pendente\"}")
         api.pedir(PedidoNovo("V1", "Rua A", null))
@@ -175,22 +140,6 @@ class ComunidadeContratoTest {
         val pagina = api.historico(2).body()!!
         assertEquals(21, pagina.totais.pedidosEfetuados)
         assertEquals("/api/v1/historico?pagina=2&tamanho=20", server.takeRequest().path)
-    }
-
-    @Test fun historicoLegadoSemTotaisNaoDeixaParticipacoesComTotaisNulos() = runBlocking {
-        resposta(
-            200,
-            "{\"pedidosEfetuados\":[{\"id\":\"P1\",\"origem\":\"Porto\"," +
-                "\"destino\":\"Felgueiras\",\"estado\":\"Pendente\"}]," +
-                "\"viagensComoCondutor\":[],\"viagensComoPassageiro\":[]," +
-                "\"pedidosRecebidos\":[],\"notificacoes\":[],\"avisos\":[]}"
-        )
-        val pagina = api.historico(1).body()!!
-        assertEquals(1, pagina.totais.pedidosEfetuados)
-        assertEquals(1, pagina.pedidosEfetuados!!.size)
-        assertEquals("Pendente", pagina.pedidosEfetuados.single().estado)
-        assertNull(pagina.pedidosEfetuados.single().viagemId)
-        assertEquals("/api/v1/historico?pagina=1&tamanho=20", server.takeRequest().path)
     }
 
     @Test fun avaliacaoEnviaViagemAvaliadoEClassificacao() = runBlocking {

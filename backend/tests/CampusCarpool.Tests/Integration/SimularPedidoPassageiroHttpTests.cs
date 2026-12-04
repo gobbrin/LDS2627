@@ -259,6 +259,51 @@ public sealed class SimularPedidoPassageiroHttpTests : IDisposable
         Assert.DoesNotContain(LatitudeDaMaia(), Latitudes(pendenteJson.RootElement));
         Assert.Contains(LatitudeDaMaia(), Latitudes(aceiteJson.RootElement));
     }
+
+    [Fact]
+    /// <summary>Simular um pedido numa viagem que não existe: 404 «Viagem não encontrada.», sem chamar os mapas.</summary>
+    public async Task I112_167_SimularPedido_ViagemInexistente_404()
+    {
+        int pedidosAntes = app.Mapas.PedidosRecebidos;
+
+        using var resposta = await clienteInteressado.PostAsJsonAsync(Caminho(Guid.NewGuid()), new { recolha = "Famalicão" });
+
+        Assert.Equal(HttpStatusCode.NotFound, resposta.StatusCode);
+        Assert.Equal("Viagem não encontrada.", await ErroAsync(resposta));
+        Assert.Equal(pedidosAntes, app.Mapas.PedidosRecebidos);
+    }
+
+    [Fact]
+    /// <summary>P-20: uma recolha com mais de 200 caracteres dá 400 antes de ler a viagem e sem chamar os mapas.</summary>
+    public async Task I112_168_SimularPedido_RecolhaComMaisDe200Caracteres_400()
+    {
+        Guid viagemId = await AplicacaoReal.CriarViagemAsync(clienteCondutor);
+        int pedidosAntes = app.Mapas.PedidosRecebidos;
+
+        using var resposta = await clienteInteressado.PostAsJsonAsync(Caminho(viagemId), new { recolha = new string('r', 201) });
+
+        Assert.Equal(HttpStatusCode.BadRequest, resposta.StatusCode);
+        Assert.Equal("O ponto de recolha tem no máximo 200 caracteres.", await ErroAsync(resposta));
+        Assert.Equal(pedidosAntes, app.Mapas.PedidosRecebidos);
+    }
+
+    [Fact]
+    /// <summary>
+    /// Os mapas devolvem uma rota com distância 0 para o pedido: o custo não se calcula e a simulação dá 422
+    /// «Não foi possível calcular a rota.».
+    /// </summary>
+    public async Task I112_169_SimularPedido_RotaSemDistancia_422()
+    {
+        Guid viagemId = await ViagemComUmAceiteNaMaiaAsync();
+
+        // A partir daqui, cada troço calculado pelos mapas tem 0 metros.
+        app.Mapas.MetrosPorSegmento = 0;
+
+        using var resposta = await clienteInteressado.PostAsJsonAsync(Caminho(viagemId), new { recolha = "Famalicão" });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, resposta.StatusCode);
+        Assert.Equal("Não foi possível calcular a rota.", await ErroAsync(resposta));
+    }
 }
 
 /// <summary>A simulação do passageiro com a HERE em baixo: os mapas passam para a reserva (OpenRouteService), D-5.</summary>

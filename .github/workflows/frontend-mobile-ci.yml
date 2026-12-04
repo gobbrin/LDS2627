@@ -163,10 +163,22 @@ jobs:
       - name: Compilar o anfitrião de teste
         working-directory: backend
         run: dotnet build ../frontend-web/e2e/anfitriao/AnfitriaoTestes.csproj
+      # O APK de release compila-se também aqui, antes do emulador, numa chamada própria e sem
+      # -PcampusApiUrl (a release recusa HTTP). O sha256 dele vai em APK_RELEASE_SHA256: as
+      # verificações estáticas, no fim do correr.sh, verificam esse mesmo APK sem o recompilar (CI
+      # 47236117854: o runner foi parado a meio do assembleRelease feito com o emulador ligado). No
+      # fim termina-se o daemon do Gradle (--stop) e o do Kotlin, que o --stop não para (até 2 GB
+      # cada, gradle.properties), para não ficarem a ocupar memória ao lado do emulador.
       - name: Compilar a app e os testes para o emulador
         run: |
           bash gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest \
             -PcampusApiUrl=http://10.0.2.2:5100/api/v1/
+          bash gradlew --console=plain :app:assembleRelease
+          # Sem o APK, o sha256sum falha e o passo também (o shell do passo corre com -e).
+          SOMA="$(sha256sum app/build/outputs/apk/release/app-release-unsigned.apk)"
+          echo "APK_RELEASE_SHA256=${SOMA%% *}" >> "$GITHUB_ENV"
+          bash gradlew --stop || true
+          pkill -f '[K]otlinCompileDaemon' || true
       # Execução completa, sem argumentos, nas duas versões: o correr.sh confirma que o emulador tem a API
       # desta corrida e que cada teste previsto correu e passou (todos na API 36; na API 29 todos menos o
       # TSM-054, que retira a autorização de notificações, que só existe a partir do Android 13). Na API

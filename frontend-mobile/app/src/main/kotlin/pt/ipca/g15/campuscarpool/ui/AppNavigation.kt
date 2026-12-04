@@ -63,6 +63,7 @@ import pt.ipca.g15.campuscarpool.ui.comunidade.SEPARADORES_COMUNIDADE
 import pt.ipca.g15.campuscarpool.ui.comunidade.obterVm
 import pt.ipca.g15.campuscarpool.ui.comunidade.utilizadorAtual
 import pt.ipca.g15.campuscarpool.ui.inicio.InicioScreen
+import pt.ipca.g15.campuscarpool.ui.inicio.proximasViagens
 import pt.ipca.g15.campuscarpool.ui.perfil.EditarPerfilScreen
 import pt.ipca.g15.campuscarpool.ui.perfil.PerfilPublicoScreen
 import pt.ipca.g15.campuscarpool.ui.perfil.PerfilScreen
@@ -179,13 +180,22 @@ private fun NavController.abrirEntrada() = navigate(ENTRADA) {
         if (sessao != null) PedirPushAoEntrar()
         val destino by nav.currentBackStackEntryAsState()
         val separador = rememberSaveable { mutableStateOf(SEPARADORES_COMUNIDADE.first()) }
+
+        // Abre uma área da barra inferior (ou dos atalhos do topo); `pagina` escolhe o separador
+        // da comunidade. Cada área abre sempre no seu ecrã principal: tira-se da pilha tudo o que
+        // está acima do início, sem guardar nem repor o estado anterior. Assim «Início» volta ao
+        // início (e não ao último ecrã visitado) e «Pesquisa» ou «Mensagens» mostram o separador
+        // pedido, mesmo vindo do detalhe de uma viagem ou de uma conversa.
         fun abrirArea(rota: String, pagina: String? = null) {
             if (pagina != null) separador.value = pagina
             if (nav.currentDestination?.route == rota) return
+            if (rota == INICIO) {
+                nav.popBackStack(INICIO, inclusive = false)
+                return
+            }
             nav.navigate(rota) {
-                popUpTo(INICIO) { saveState = true }
+                popUpTo(INICIO)
                 launchSingleTop = true
-                restoreState = true
             }
         }
         Scaffold(
@@ -251,7 +261,7 @@ private fun NavController.abrirEntrada() = navigate(ENTRADA) {
                             pesquisar = { abrirArea(COMUNIDADE, "Pesquisa") },
                             criarViagem = { nav.navigate(NOVA_VIAGEM) },
                             nome = perfilInicio?.perfil?.nome,
-                            proximas = viagensInicio?.viagens.orEmpty().take(2),
+                            proximas = proximasViagens(viagensInicio?.viagens.orEmpty()),
                             resumoDisponivel =
                             viagensInicio?.let { it.carregada && it.erro == null } == true,
                             mostrarAtalhoPerfil = false

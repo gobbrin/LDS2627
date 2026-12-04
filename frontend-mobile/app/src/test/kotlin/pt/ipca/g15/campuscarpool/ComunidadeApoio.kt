@@ -100,6 +100,8 @@ internal class ComunidadeApiFalsa : ComunidadeApi {
         Response.success(daApi("{\"total\":0,\"pagina\":1,\"tamanho\":20,\"viagens\":[]}"))
     val mensagensPorCursor = mutableMapOf<String, Response<List<MensagemIndividual>>>()
     var mensagensResposta: Response<List<MensagemIndividual>> = Response.success(emptyList())
+    var esperaAoLerMensagens: CompletableDeferred<Unit>? = null
+    var esperaAoEnviarMensagem: CompletableDeferred<Unit>? = null
     var avisosResposta: Response<List<AvisoDaViagem>> = Response.success(emptyList())
     var notificacoesResposta: Response<PaginaNotificacoes> = Response.success(
         daApi("{\"itens\":[],\"pagina\":1,\"totalPaginas\":0,\"naoLidas\":0}")
@@ -184,12 +186,15 @@ internal class ComunidadeApiFalsa : ComunidadeApi {
         tamanho: Int
     ): Response<List<MensagemIndividual>> {
         pedidos += "GET mensagens/conversa/$id" + (antesDe?.let { "?antesDe=$it" } ?: "")
-        return mensagensPorCursor[antesDe] ?: mensagensResposta
+        val resposta = antesDe?.let { mensagensPorCursor[it] } ?: mensagensResposta
+        esperaAoLerMensagens?.await()
+        return resposta
     }
 
     override suspend fun mensagem(dados: NovaMensagem): Response<MensagemIndividual> {
         pedidos += "POST mensagens"
         corpos += comoJson(dados)
+        esperaAoEnviarMensagem?.await()
         return Response.success(
             201,
             MensagemIndividual("M9", PASSAGEIRO, dados.destinatarioId, dados.conteudo, "")
@@ -229,11 +234,9 @@ internal class ComunidadeApiFalsa : ComunidadeApi {
         return Response.success<Unit>(204, null)
     }
 
-    var respostaLerTodas: Response<Unit> = Response.success(Unit)
-
     override suspend fun lerTodas(): Response<Unit> {
         pedidos += "PUT notificacoes/ler-todas"
-        return respostaLerTodas
+        return Response.success(Unit)
     }
 
     override suspend fun dispositivo(dados: TokenDispositivo): Response<Unit> {

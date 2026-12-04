@@ -1,5 +1,4 @@
 package pt.ipca.g15.campuscarpool.data.remote
-import com.google.gson.GsonBuilder
 import java.util.concurrent.TimeUnit
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -7,25 +6,11 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import pt.ipca.g15.campuscarpool.data.session.SessaoManager
-import pt.ipca.g15.campuscarpool.domain.model.PaginaViagensDoCondutor
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 /** Cria os serviços Retrofit com o cliente HTTP da aplicação. */
 object ApiFactory {
-    private val gson = GsonBuilder()
-        // Compatibilidade com arrays legados de viagens/conversas, histórico sem paginação e
-        // coordenadas antigas de rota. Os ViewModels continuam a receber DTOs tipados.
-        .registerTypeAdapter(
-            PaginaViagensDoCondutor::class.java,
-            PaginaViagensDoCondutorJsonAdapter()
-        )
-        .registerTypeAdapter(PaginaConversas::class.java, PaginaConversasJsonAdapter())
-        .registerTypeAdapter(PaginaHistorico::class.java, PaginaHistoricoJsonAdapter())
-        .registerTypeAdapter(PedidoHistorico::class.java, PedidoHistoricoJsonAdapter())
-        .registerTypeAdapter(RotaDaViagem::class.java, RotaDaViagemJsonAdapter())
-        .create()
-
     /**
      * Valida o endereço da API: tem de acabar em `/api/v1/`, sem credenciais nem query, e usar
      * HTTPS (HTTP só em desenvolvimento, para `localhost` ou para o emulador `10.0.2.2`).
@@ -68,7 +53,7 @@ object ApiFactory {
         Retrofit.Builder()
             .baseUrl(url)
             .client(cliente)
-            .addConverterFactory(GsonConverterFactory.create(gson))
+            .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(tipo)
 }
@@ -85,7 +70,7 @@ internal fun pertenceApi(url: HttpUrl, base: HttpUrl) = url.scheme == base.schem
  */
 class AuthInterceptor(private val base: HttpUrl, private val sessao: SessaoManager) : Interceptor {
     // Havendo sessão, acrescenta «Authorization: Bearer» só aos pedidos da nossa API
-    // que não sejam os quatro públicos de autenticação; os outros seguem sem token.
+    // que não sejam os quatro públicos de autenticação; os outros seguem como chegaram.
     override fun intercept(chain: Interceptor.Chain): Response {
         val pedido = chain.request()
         val publico =

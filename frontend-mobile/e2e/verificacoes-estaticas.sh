@@ -11,6 +11,7 @@
 # formato «TSM-0xx;Passou|Falhou;observação», que o gerador do registo I098 (e2e/registo-csv.py) lê.
 # O logcat guardado é o ficheiro que o correr.sh grava durante toda a execução (e2e/resultados/logcat-<data>.txt).
 # Termina com código 1 se alguma verificação falhar.
+# Na pipeline, APK_RELEASE_SHA256 (sha256 do APK de release já compilado) faz verificar esse APK sem o recompilar.
 set -uo pipefail
 
 MOBILE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -138,9 +139,17 @@ if [[ -z "$(git ls-files | grep 'google-services\.json$')" ]]; then
 else
   registar TSM-058 Falhou "google-services.json guardado no repositório."
 fi
-# 3. e 4. Os APK de debug (o que os testes instalaram) e de release (compilado aqui, com o endereço por omissão).
+# 3. e 4. Os APK de debug (o que os testes instalaram) e de release (com o endereço por omissão). Localmente a release
+#    compila-se aqui. Na pipeline compila-se antes do emulador, para não juntar uma compilação ao emulador ligado
+#    (CI 47236117854), e o workflow passa o sha256 do APK em APK_RELEASE_SHA256: aqui não se recompila, só se
+#    confirma que o APK verificado é esse mesmo. Um APK em falta ou diferente acrescenta uma falha (com sucesso, a
+#    linha é só a do verificar_apk, para o registo I098 receber o número previsto de linhas).
 verificar_apk debug "$APK_DEBUG"
-gradle :app:assembleRelease || registar TSM-058 Falhou "Não foi possível compilar o APK de release."
+if [[ -z "${APK_RELEASE_SHA256:-}" ]]; then
+  gradle :app:assembleRelease || registar TSM-058 Falhou "Não foi possível compilar o APK de release."
+elif [[ ! -f "$APK_RELEASE" || "$(sha256sum "$APK_RELEASE" | cut -d ' ' -f 1)" != "$APK_RELEASE_SHA256" ]]; then
+  registar TSM-058 Falhou "APK de release em falta ou diferente do compilado antes do emulador."
+fi
 verificar_apk release "$APK_RELEASE"
 # 5. O logcat de toda a execução, guardado em ficheiro pelo correr.sh: nenhum token de sessão nem chave escritos.
 if [[ -z "$LOGCAT" || ! -s "$LOGCAT" ]]; then

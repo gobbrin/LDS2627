@@ -347,7 +347,7 @@ class F002GerirViagemTest {
 
     /** Abre «As minhas viagens» (se preciso) e a gestão desta viagem; espera pela rota. */
     private fun abrirGestao(viagem: ViagemDeTeste) {
-        if (!compose.haTexto("Criar viagem")) compose.tocar("As minhas viagens")
+        if (!compose.haEtiqueta("viagens-criar")) compose.tocar("As minhas viagens")
         compose.tocarPelaDescricao("Gerir viagem de ${viagem.origem} para ${viagem.destino}")
         compose.esperarTexto("Estado: Ativa")
         compose.esperarQueDesapareca("A carregar a rota…")

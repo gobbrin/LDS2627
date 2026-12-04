@@ -456,6 +456,36 @@ nada. Para confirmar o estado do emulador:
   frente. Corrida local parcial depois das correções (Pixel_9, API 37, com `CI=true`): TSM-075,
   010, 063 e 057 **4/4** em 62,7 s, `hide_error_dialogs` reposto; TSM-054 à parte **1/1** em
   28,8 s. Na pipeline, ainda por confirmar.
+- **CI 47236117854 (04/12, API 36):** 73 de 74 (falhou só o TSM-063) e o runner foi parado a meio
+  do `assembleRelease` das verificações estáticas, por isso não houve artefacto nem pilha da falha.
+  Causa provável da paragem, por confirmar (falta de memória ou interrupção da infraestrutura).
+  Mudanças, sem tocar nos testes nem na app:
+  (1) o passo «Compilar a app e os testes para o emulador» compila também o APK de release, antes
+  do emulador (chamada própria, sem `-PcampusApiUrl`), passa o sha256 dele em
+  `APK_RELEASE_SHA256` e acaba com `gradlew --stop` e o fim do daemon do Kotlin (o `--stop` só
+  para os do Gradle); com essa variável, o `verificacoes-estaticas.sh` não recompila a release e
+  falha se o APK verificado não for esse mesmo (localmente, sem a variável, compila como antes);
+  as outras verificações não mudam;
+  (2) na pipeline, o `correr.sh` volta a parar os dois daemons depois do `installDebug` (que
+  volta a chamar o Gradle);
+  (3) no resumo do registo do job, cada teste que falha leva por baixo uma causa em formato
+  controlado, escrita durante a instrumentação (antes das verificações estáticas):
+  `  causa: java.lang.AssertionError em PreparacaoDoDispositivo.kt:189 (no teste: TransversaisTest.kt:280)`.
+  Só a classe da exceção (nome com pacote) e os `Ficheiro.kt:linha` do código do projeto; a
+  mensagem da exceção nunca se escreve, porque pode trazer o corpo de uma resposta da API;
+  (4) o `correr.sh` escreve o estado da memória antes do emulador, antes dos testes, de 5 em 5 min
+  durante eles, num bloqueio e antes e depois das verificações estáticas: `free -m`, os 6
+  processos com mais RSS (só o nome do programa, sem argumentos) e, quando se conseguem ler, os
+  contadores `oom` e `oom_kill` do cgroup (v2) e as linhas de falta de memória do `dmesg` (no
+  runner, por `sudo -n`);
+  (5) o `correr.sh` procura no logcat «ANR in pt.ipca.g15.campuscarpool» (só o processo da app;
+  os do sistema, como o `com.android.systemui`, não contam) e, se houver, escreve quantos e a hora
+  do primeiro e a execução falha, mesmo com os testes verdes (também localmente); também falha,
+  com um aviso, se o logcat não existir, estiver vazio ou não se ler. Na pipeline, com os diálogos
+  escondidos (`hide_error_dialogs`), o Android termina a app num ANR e a instrumentação já acaba
+  com «Process crashed»: aí a verificação é redundância e serve para dizer a causa (comportamento
+  lido no código do AOSP `main`, não confirmado na imagem da API 36).
+  Ainda sem execução no emulador nem na pipeline.
 - **Wi-Fi virtual instável (02/12):** com o emulador ligado há horas e sob carga, o `wpa_supplicant`
   regista `CTRL-EVENT-BEACON-LOSS` a cada 8 s e o Wi-Fi desliga-se de vez em quando. Na troca para os
   dados móveis, o `HttpURLConnection` dos testes repetiu sozinho um `POST /autenticacao/registo`

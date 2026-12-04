@@ -1003,3 +1003,38 @@ a.hora-e-linha:hover .linha-locais {
   text-align: left;
   overflow-wrap: anywhere;
 }
+
+/* Mensagens, notificações, avisos e pedidos: cada entrada numa caixa própria. */
+article.card {
+  background: #fff;
+  border: 1px solid #dce3d6;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+article.card > :first-child {
+  margin-top: 0;
+}
+article.card > :last-child {
+  margin-bottom: 0;
+}
+/* Nas conversas, as mensagens próprias ficam à direita, com outro fundo. */
+[aria-live] article.card {
+  margin-right: 12%;
+}
+[aria-live] article.card.minha {
+  margin-right: 0;
+  margin-left: 12%;
+  background: #eef5ea;
+}
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  margin-top: 6px;
+  padding: 12px;
+  border: 1px solid #aab9ac;
+  border-radius: 6px;
+  font: inherit;
+}

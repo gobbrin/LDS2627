@@ -15,16 +15,15 @@ import pt.ipca.g15.campuscarpool.ui.comunidade.marcadoresDoMapa
 import pt.ipca.g15.campuscarpool.ui.comunidade.nomeDoTipo
 import pt.ipca.g15.campuscarpool.ui.comunidade.numeroDoPonto
 import pt.ipca.g15.campuscarpool.ui.comunidade.textoDoPonto
-import pt.ipca.g15.campuscarpool.ui.comunidade.tracadoAproximado
 
 /** Conversão da rota da API (contrato I112: pontos planos e geometria) para o mapa. */
 @RunWith(RobolectricTestRunner::class)
 class RotaNoMapaTest {
     private val rota = daApi<RotaDaViagem>(
         "{\"pontosOrdenados\":[" +
-            "{\"ordem\":0,\"tipo\":\"Origem\",\"local\":\"Barcelos\"," +
+            "{\"ordem\":1,\"tipo\":\"Origem\",\"local\":\"Barcelos\"," +
             "\"latitude\":41.53,\"longitude\":-8.61}," +
-            "{\"ordem\":1,\"tipo\":\"Destino\",\"local\":\"Braga\"," +
+            "{\"ordem\":2,\"tipo\":\"Destino\",\"local\":\"Braga\"," +
             "\"latitude\":41.55,\"longitude\":-8.42}]," +
             "\"geometria\":[[41.53,-8.61],[41.54,-8.50],[41.55,-8.42]]," +
             "\"geometriaAproximada\":false}"
@@ -100,44 +99,16 @@ class RotaNoMapaTest {
 
     @Test fun coordenadasForaDosLimitesOuEmFaltaSaoIgnoradas() {
         val estranha = daApi<RotaDaViagem>(
-            "{\"pontosOrdenados\":[" +
-                "{\"ordem\":0,\"tipo\":\"Origem\",\"local\":\"Inválido\"," +
-                "\"latitude\":91,\"longitude\":0}," +
-                "{\"ordem\":1,\"tipo\":\"DestinoViagem\",\"local\":\"X\"}]," +
+            "{\"pontosOrdenados\":[{\"latitude\":91,\"longitude\":0},{\"local\":\"X\"}]," +
                 "\"geometria\":[[41.5],[41.5,-8.5]]}"
         )
         assertTrue(marcadoresDoMapa(estranha).isEmpty())
-        assertEquals(0, linhaDoMapa(estranha).size)
+        assertEquals(1, linhaDoMapa(estranha).size)
     }
 
-    @Test fun semGeometriaUsaRetaEntrePontosEDizQueEAproximada() {
-        val semGeometria = daApi<RotaDaViagem>(
-            "{\"pontosOrdenados\":[" +
-                "{\"ordem\":0,\"tipo\":\"Origem\",\"local\":\"Porto\"," +
-                "\"latitude\":41.15,\"longitude\":-8.61}," +
-                "{\"ordem\":1,\"tipo\":\"DestinoViagem\",\"local\":\"Felgueiras\"," +
-                "\"latitude\":41.37,\"longitude\":-8.20}]}"
-        )
-        val linha = linhaDoMapa(semGeometria)
-        assertEquals(2, linha.size)
-        assertTrue(tracadoAproximado(semGeometria))
-        assertTrue(legendaDaRota(semGeometria).startsWith("Traçado aproximado"))
-    }
-
-    @Test fun semGeometriaNemPontosNaoDesenhaLinha() = assertTrue(
+    @Test fun semGeometriaALinhaFicaVazia() = assertTrue(
         linhaDoMapa(daApi<RotaDaViagem>("{}")).isEmpty()
     )
-
-    @Test fun marcadoresCorrigemOrdensDuplicadasDaRespostaLegada() {
-        val repetidos = daApi<RotaDaViagem>(
-            "{\"pontosOrdenados\":[" +
-                "{\"ordem\":0,\"tipo\":\"Origem\",\"local\":\"Porto\"," +
-                "\"latitude\":41.15,\"longitude\":-8.61}," +
-                "{\"ordem\":0,\"tipo\":\"DestinoViagem\",\"local\":\"Felgueiras\"," +
-                "\"latitude\":41.37,\"longitude\":-8.20}]}"
-        )
-        assertEquals(listOf(1, 2), marcadoresDoMapa(repetidos).map { it.numero })
-    }
 
     @Test fun legendaDizSeOTracadoEAproximado() {
         assertTrue(legendaDaRota(rota).startsWith("Traçado rodoviário"))

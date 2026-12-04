@@ -237,8 +237,7 @@ class F002ViagensTest {
 
     /** No ecrã inicial com sessão, abre «As minhas viagens» (se preciso) e «Criar viagem». */
     private fun abrirCriarViagem() {
-        if (!compose.haTexto("Criar viagem")) compose.tocar("As minhas viagens")
-        compose.esperarTexto("Criar viagem")
+        if (!compose.haEtiqueta("viagens-criar")) compose.tocar("As minhas viagens")
         compose.tocarNaEtiqueta("viagens-criar")
         compose.esperarTexto("Lugares oferecidos")
     }

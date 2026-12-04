@@ -202,9 +202,7 @@ private fun PedidoDaLista(
                 "Pontos: ${p.pontoRecolha ?: "origem da viagem"} → " +
                     (p.pontoDestino ?: "destino da viagem")
             )
-            p.viagemId?.takeIf { it.isNotBlank() }?.let { viagemId ->
-                BotaoSecundario("Abrir viagem") { abrirViagem(viagemId) }
-            }
+            BotaoSecundario("Abrir viagem") { abrirViagem(p.viagemId) }
             // Pendente, ou aceite antes da partida (RF-F004-16): a mesma regra do detalhe.
             if (p.id.isNotBlank() && pedidoCancelavel(p.estado, p.partidaEm)) {
                 BotaoSecundario("Cancelar", ativo) { cancelar() }

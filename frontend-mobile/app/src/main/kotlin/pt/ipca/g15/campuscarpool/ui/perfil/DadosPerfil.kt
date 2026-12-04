@@ -61,8 +61,9 @@ import pt.ipca.g15.campuscarpool.ui.Subtitulo
     ListaLigacoes(ligacoes)
 }
 
-// Apresenta a descrição ou o URL de cada ligação do perfil. Só as ligações
-// http/https ficam clicáveis (RF-F001-15; mesma regra de RF-F001-16).
+// Apresenta a descrição ou o URL de cada ligação do perfil. Só as ligações http/https ficam
+// clicáveis (RF-F001-15): os esquemas que o servidor aceita (RF-F001-16), embora ele valide o
+// endereço de outra forma e limite o comprimento.
 @Composable private fun ListaLigacoes(ligacoes: List<LigacaoPerfil>) {
     val abrir = LocalUriHandler.current
     Subtitulo(stringResource(R.string.ligacoes_externas))

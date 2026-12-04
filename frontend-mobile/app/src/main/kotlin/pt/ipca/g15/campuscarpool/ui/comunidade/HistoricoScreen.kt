@@ -137,8 +137,6 @@ private fun PedidoDoHistorico(p: PedidoHistorico, abrirViagem: (String) -> Unit)
         TextoComSeta(
             "${p.pontoRecolha ?: "origem da viagem"} → ${p.pontoDestino ?: "destino da viagem"}"
         )
-        p.viagemId?.takeIf { it.isNotBlank() }?.let { viagemId ->
-            Botao("Abrir viagem") { abrirViagem(viagemId) }
-        }
+        Botao("Abrir viagem") { abrirViagem(p.viagemId) }
     }
 }

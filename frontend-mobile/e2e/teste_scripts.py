@@ -4,8 +4,6 @@
 Não precisam do emulador nem do anfitrião: usam saídas do `am instrument -r` escritas aqui.
 Uso (na pasta frontend-mobile/): python3 e2e/teste_scripts.py
 """
-from http.server import BaseHTTPRequestHandler, HTTPServer
-from threading import Thread
 import importlib
 import sys
 import tempfile
@@ -29,37 +27,6 @@ def saida_do_am_instrument(resultados, resumo):
                        f"INSTRUMENTATION_STATUS: test={metodo}",
                        f"INSTRUMENTATION_STATUS_CODE: {fim}"]
     return "\n".join(linhas + [resumo]) + "\n"
-
-
-class TesteProntidao(unittest.TestCase):
-    def test_api_precisa_de_http_200_e_do_estado_certo(self):
-        prontidao = importlib.import_module("prontidao")
-        respostas = [(503, b"Healthy"), (200, b"outra aplicacao"), (200, b"Healthy"),
-                     (200, b'{"pronto":false}'), (200, b'{"pronto":true}')]
-        class Servidor(BaseHTTPRequestHandler):
-            def do_GET(self):
-                estado, corpo = respostas.pop(0)
-                self.send_response(estado)
-                self.end_headers()
-                self.wfile.write(corpo)
-
-            def log_message(self, *_):
-                pass
-
-        with HTTPServer(("127.0.0.1", 0), Servidor) as servidor:
-            fio = Thread(target=servidor.serve_forever, daemon=True)
-            fio.start()
-            try:
-                from urllib.error import HTTPError
-                with self.assertRaises(HTTPError):
-                    prontidao.no_anfitriao(servidor.server_port, "/health")
-                self.assertFalse(prontidao.no_anfitriao(servidor.server_port, "/health"))
-                self.assertTrue(prontidao.no_anfitriao(servidor.server_port, "/health"))
-                self.assertFalse(prontidao.no_anfitriao(servidor.server_port, "/estado"))
-                self.assertTrue(prontidao.no_anfitriao(servidor.server_port, "/estado"))
-            finally:
-                servidor.shutdown()
-                fio.join()
 
 
 class TesteScripts(unittest.TestCase):

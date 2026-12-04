@@ -41,7 +41,7 @@ Para o ambiente público documentado no backend:
 
 ```json
 {
-  "apiBaseUrl": "https://campuscarpool-api-g15-ase2b6g6cbabf7d7.germanywestcentral-01.azurewebsites.net/api/v1"
+  "apiBaseUrl": "https://campuscarpool-g15-api.azurewebsites.net/api/v1"
 }
 ```
 
