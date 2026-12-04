@@ -7,7 +7,7 @@ namespace CampusCarpool.Application.Abstractions.Integrations;
 /// O <c>NotificacaoService</c> enfileira; o <c>TrabalhadorNotificacoesPush</c> (BackgroundService) lê e envia.
 /// A implementação (<c>FilaNotificacoesPush</c>) é só em memória: os push pendentes perdem-se quando o
 /// processo reinicia (AP-07, G17). Com a fila cheia, a notificação nova não vai por push, mas continua gravada na
-/// caixa de notificações; quem enfileira nunca fica à espera (BE-28).
+/// caixa de notificações; quem enfileira nunca fica à espera (I112).
 /// </remarks>
 public interface IFilaNotificacoesPush
 {

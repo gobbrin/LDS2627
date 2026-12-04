@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import pt.ipca.g15.campuscarpool.R
@@ -26,8 +27,10 @@ import pt.ipca.g15.campuscarpool.domain.model.PerfilProprio
 import pt.ipca.g15.campuscarpool.ui.CampoTexto
 import pt.ipca.g15.campuscarpool.ui.EcraDeslocavel
 import pt.ipca.g15.campuscarpool.ui.MensagemErro
+import pt.ipca.g15.campuscarpool.ui.Subtitulo
 import pt.ipca.g15.campuscarpool.ui.Titulo
 
+/** Edição do perfil próprio (RF-F001-14) e das ligações externas (RF-F001-15). */
 @Composable fun EditarPerfilScreen(
     estado: EstadoPerfil,
     repetir: () -> Unit,
@@ -56,6 +59,8 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
     }
 }
 
+// Preenche a edição com os dados do perfil, mostra os erros de
+// validação e, ao guardar, entrega os três campos (RF-F001-14).
 @Composable private fun FormularioDados(
     perfil: PerfilProprio,
     estado: EstadoPerfil,
@@ -91,7 +96,9 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
         estado.errosEdicao["instituicao"]
     )
     MensagemErro(estado.erroEdicao)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Um por baixo do outro: com texto grande o «Cancelar» nunca fica sem espaço (RC28-16, como
+    // na RC22-03).
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = { guardar(nome, curso, instituicao) },
             enabled = ativo,
@@ -105,6 +112,8 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
     }
 }
 
+// Apresenta as ligações atuais e encaminha os pedidos de adição e remoção,
+// bloqueando alterações durante uma operação (RF-F001-15 e RF-F001-22).
 @Composable private fun SeccaoLigacoes(
     ligacoes: List<LigacaoPerfil>,
     estado: EstadoPerfil,
@@ -120,7 +129,7 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
         }
     }
     val ativo = !estado.aAlterarLigacoes
-    Text(stringResource(R.string.ligacoes_externas), style = MaterialTheme.typography.titleMedium)
+    Subtitulo(stringResource(R.string.ligacoes_externas))
     if (ligacoes.isEmpty()) Text(stringResource(R.string.sem_ligacoes))
     ligacoes.forEach { ligacao ->
         key(ligacao.id) { LinhaLigacao(ligacao, ativo, remover) }
@@ -156,16 +165,25 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
     }
 }
 
+/**
+ * Uma ligação com o botão «Remover» e a confirmação (RF-F001-22). Os dois «Remover» dizem ao
+ * TalkBack qual é a ligação («Remover Portefólio»), como o `aria-label` do web (RC21-07).
+ */
 @Composable
 private fun LinhaLigacao(ligacao: LigacaoPerfil, ativo: Boolean, remover: (String) -> Unit) {
     var aConfirmar by rememberSaveable { mutableStateOf(false) }
+    val nome = ligacao.descricao ?: ligacao.url
+    val descricaoRemover = stringResource(R.string.remover_ligacao, nome)
     Column {
-        Text(ligacao.descricao ?: ligacao.url)
+        Text(nome)
         if (aConfirmar) {
             Text(stringResource(R.string.remover_ligacao_pergunta))
             Row {
                 TextButton(onClick = { remover(ligacao.id) }, enabled = ativo) {
-                    Text(stringResource(R.string.remover))
+                    Text(
+                        stringResource(R.string.remover),
+                        Modifier.semantics { contentDescription = descricaoRemover }
+                    )
                 }
                 TextButton(onClick = { aConfirmar = false }, enabled = ativo) {
                     Text(stringResource(R.string.cancelar))
@@ -173,7 +191,10 @@ private fun LinhaLigacao(ligacao: LigacaoPerfil, ativo: Boolean, remover: (Strin
             }
         } else {
             TextButton(onClick = { aConfirmar = true }, enabled = ativo) {
-                Text(stringResource(R.string.remover))
+                Text(
+                    stringResource(R.string.remover),
+                    Modifier.semantics { contentDescription = descricaoRemover }
+                )
             }
         }
     }

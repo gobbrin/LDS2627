@@ -75,15 +75,6 @@ class RegistoViewModelTest {
         assertFalse(c.registo.estado.value.emailJaRegistado)
     }
 
-    @Test fun servicoDeEmailEmBaixoOfereceNovaLigacao() = runTest(despachante) {
-        val c = cenario()
-        c.api.registoResposta = erroDaApi(503, "Conta criada, mas o email falhou.")
-        c.registarValido()
-        runCurrent()
-        assertEquals("Conta criada, mas o email falhou.", c.registo.estado.value.emailNaoEnviado)
-        assertEquals("ana@ipca.pt", c.registo.estado.value.email)
-    }
-
     @Test fun servidorIndisponivelNaoDizQueAContaFoiCriada() = runTest(despachante) {
         val c = cenario()
         c.api.registoResposta = Response.error(
@@ -92,7 +83,7 @@ class RegistoViewModelTest {
         )
         c.registarValido()
         runCurrent()
-        assertNull(c.registo.estado.value.emailNaoEnviado)
+        assertNull(c.registo.estado.value.concluido)
         assertNotNull(c.registo.estado.value.erro)
     }
 

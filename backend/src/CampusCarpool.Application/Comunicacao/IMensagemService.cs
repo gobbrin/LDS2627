@@ -18,7 +18,7 @@ public interface IMensagemService
 
     /// <summary>
     /// Consulta uma página da conversa entre o utilizador autenticado e o outro utilizador, por ordem cronológica
-    /// (RF-F005-03, RF-F005-09; paginação por cursor, BE-13).
+    /// (RF-F005-03, RF-F005-09; paginação por cursor, I112).
     /// </summary>
     /// <remarks>
     /// Como a conversa é sempre a do utilizador autenticado, um terceiro nunca lê uma conversa alheia (RF-F005-04).

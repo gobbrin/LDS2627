@@ -116,7 +116,7 @@ public sealed class ParticipacoesGestaoIntegrationTests
             Guid passageiroId,
             EstadoParticipacao estado = EstadoParticipacao.Pendente)
         {
-            // Modelo v07 (BE-33): um pedido tem pelo menos um ponto; o destino da viagem não acrescenta paragem.
+            // Modelo v07 (I112): um pedido tem pelo menos um ponto; o destino da viagem não acrescenta paragem.
             var viagem = await Db.Viagens.FindAsync(viagemId);
             var participacao = new Participacao
             {
@@ -288,7 +288,7 @@ public sealed class ParticipacoesGestaoIntegrationTests
 
         var resultado = await CriarController(f.Db, passageiro.Id).Cancelar(participacao.Id, default);
 
-        RespostasDeErro.AssertErro(resultado, 409, "O estado atual do pedido não permite esta operação.");
+        RespostasDeErro.AssertErro(resultado, 409, "A participação aceite só pode ser cancelada até à hora de partida.");
         Assert.Equal(EstadoParticipacao.Aceite, (await f.Db.Participacoes.FindAsync(participacao.Id))!.Estado);
         Assert.Equal(1, (await f.Db.Viagens.FindAsync(viagem.Id))!.LugaresDisponiveis);
     }
@@ -416,11 +416,30 @@ public sealed class ParticipacoesGestaoIntegrationTests
         var cancelada = await f.CriarParticipacao(viagem.Id, passageiroCancelado.Id, EstadoParticipacao.Cancelada);
         var controller = CriarController(f.Db, condutor.Id);
 
-        RespostasDeErro.AssertErro(await controller.Aceitar(aceite.Id, default), 409, "O estado atual do pedido não permite esta operação.");
-        RespostasDeErro.AssertErro(await controller.Rejeitar(aceite.Id, default), 409, "O estado atual do pedido não permite esta operação.");
-        RespostasDeErro.AssertErro(await controller.Aceitar(rejeitada.Id, default), 409, "O estado atual do pedido não permite esta operação.");
-        RespostasDeErro.AssertErro(await CriarController(f.Db, passageiroRejeitado.Id).Cancelar(rejeitada.Id, default), 409, "O estado atual do pedido não permite esta operação.");
-        RespostasDeErro.AssertErro(await CriarController(f.Db, passageiroCancelado.Id).Cancelar(cancelada.Id, default), 409, "O estado atual do pedido não permite esta operação.");
+        RespostasDeErro.AssertErro(await controller.Aceitar(aceite.Id, default), 409, "O pedido já foi aceite.");
+        RespostasDeErro.AssertErro(await controller.Rejeitar(aceite.Id, default), 409, "O pedido já foi aceite.");
+        RespostasDeErro.AssertErro(await controller.Aceitar(rejeitada.Id, default), 409, "O pedido já foi rejeitado.");
+        RespostasDeErro.AssertErro(await CriarController(f.Db, passageiroRejeitado.Id).Cancelar(rejeitada.Id, default), 409, "O pedido já foi rejeitado.");
+        RespostasDeErro.AssertErro(await CriarController(f.Db, passageiroCancelado.Id).Cancelar(cancelada.Id, default), 409, "O pedido já foi cancelado.");
+    }
+
+    [Fact]
+    /// <summary>
+    /// RC24-D2: aceitar um pedido pendente numa viagem que deixou de estar ativa diz a causa e não muda nada. O caso
+    /// real é uma corrida (a viagem conclui-se entre a leitura e a decisão); aqui grava-se o estado à mão.
+    /// </summary>
+    public async Task I112_146_AceitarNumaViagemQueJaNaoEstaAtiva_DizACausa()
+    {
+        using var f = new Fixture();
+        var condutor = await f.CriarUtilizador();
+        var passageiro = await f.CriarUtilizador();
+        var viagem = await f.CriarViagem(condutor.Id, estado: EstadoViagem.Concluida);
+        var pendente = await f.CriarParticipacao(viagem.Id, passageiro.Id);
+
+        var resultado = await CriarController(f.Db, condutor.Id).Aceitar(pendente.Id, default);
+
+        RespostasDeErro.AssertErro(resultado, 409, "A viagem já não está ativa.");
+        Assert.Equal(EstadoParticipacao.Pendente, (await f.Db.Participacoes.FindAsync(pendente.Id))!.Estado);
     }
 
     [Fact]

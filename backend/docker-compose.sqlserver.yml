@@ -22,7 +22,8 @@ services:
       MSSQL_SA_PASSWORD: ${SQLSERVER_SENHA:?Defina SQLSERVER_SENHA no ficheiro backend/.env}
     ports:
       # Porta da máquina (omissão 1433) para a porta 1433 do contentor.
-      - "${SQLSERVER_PORTA:-1433}:1433"
+      # Só na própria máquina (127.0.0.1): a conta sa não fica exposta à rede (RC28-04).
+      - "127.0.0.1:${SQLSERVER_PORTA:-1433}:1433"
     volumes:
       # Volume opcional: os dados sobrevivem a um "down" sem "-v".
       - dados:/var/opt/mssql

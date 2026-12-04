@@ -106,7 +106,7 @@ public sealed class TerminarSessaoHttpTests : IDisposable
     [Fact]
     /// <summary>A6 / G19: 10 pedidos por minuto no login, no registo e no reenvio, em conjunto por IP.</summary>
     /// <remarks>
-    /// Os 11 logins vão em simultâneo, para caberem na mesma janela de um minuto (R1): em série, com SQL Server e a
+    /// Os 11 logins vão em simultâneo, para caberem na mesma janela de um minuto: em série, com SQL Server e a
     /// máquina carregada, podiam passar de um minuto e o 11.º já contava na janela seguinte.
     /// </remarks>
     public async Task I110_44_LimiteDeAutenticacao_Devolve429AoDecimoPrimeiroPedido()

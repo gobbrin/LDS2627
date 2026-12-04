@@ -63,7 +63,7 @@ public sealed class IndisponibilizacaoHistoricoTests : IDisposable
 
     private async Task<Participacao> CriarParticipacaoAsync(Guid viagemId, Guid passageiroId, EstadoParticipacao estado, DateTime? aceiteEm)
     {
-        // Modelo v07 (BE-33): um pedido tem pelo menos um ponto; o destino da viagem não acrescenta paragem.
+        // Modelo v07 (I112): um pedido tem pelo menos um ponto; o destino da viagem não acrescenta paragem.
         var viagem = await _db.Viagens.FindAsync(viagemId);
         var participacao = new Participacao
         {

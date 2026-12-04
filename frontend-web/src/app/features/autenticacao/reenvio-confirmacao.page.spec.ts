@@ -10,6 +10,8 @@ import { NotificacaoUiService } from '../../core/notificacao-ui.service';
 import { SessaoService } from '../../core/sessao.service';
 import { InicioPage } from '../inicio/inicio.page';
 import { ReenvioConfirmacaoPage } from './reenvio-confirmacao.page';
+import { RESPOSTAS_API } from '../../../testing/respostas-api';
+import { alertasDeCampo, descricaoDoFoco } from '../../../testing/acessibilidade';
 
 describe('I070 — nova ligação de confirmação', () => {
   const base = 'http://localhost:5100/api/v1';
@@ -55,6 +57,30 @@ describe('I070 — nova ligação de confirmação', () => {
     expect(raiz.querySelector('[role="status"]')?.textContent).toContain(NEUTRA);
     expect(raiz.querySelector('form')).toBeNull();
     expect(raiz.querySelector('a[href="/entrar"]')).not.toBeNull();
+  });
+
+  it('RC21-03: depois do 202 o foco passa para o título da resposta', async () => {
+    const { harness, pagina, raiz } = await abrir();
+    pagina.formulario.setValue({ email: 'ana@estg.ipp.pt' });
+    raiz.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+    pagina.pedir();
+    http.expectOne(urlReenvio).flush({ mensagem: NEUTRA }, ACEITE);
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    expect(document.activeElement?.id).toBe('titulo-pedido-recebido');
+  });
+
+  it('RC21-11: com o email inválido, o foco vai para o campo', async () => {
+    const { harness, pagina, raiz } = await abrir();
+    pagina.formulario.setValue({ email: 'sem-arroba' });
+    raiz.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+    pagina.pedir();
+    harness.detectChanges();
+    http.expectNone(urlReenvio);
+    expect(document.activeElement?.id).toBe('email');
+    // RC28-05: o erro de campo não é um alerta; é lido com o campo focado.
+    expect(alertasDeCampo(raiz)).toBe(0);
+    expect(descricaoDoFoco()).toContain('Indica um email válido.');
   });
 
   it('não permite pedidos repetidos enquanto o primeiro decorre', async () => {
@@ -108,7 +134,7 @@ describe('I070 — nova ligação de confirmação', () => {
   describe('erros da API', () => {
     for (const [status, corpo, texto] of [
       [400, { erro: 'Email inválido.' }, 'Email inválido.'],
-      [429, null, 'demasiados pedidos'],
+      [429, RESPOSTAS_API.limitePedidos, RESPOSTAS_API.limitePedidos.erro],
     ] as const) {
       it(`${status} mantém o formulário e mostra o erro só junto dele`, async () => {
         const { harness, pagina, raiz } = await abrir();

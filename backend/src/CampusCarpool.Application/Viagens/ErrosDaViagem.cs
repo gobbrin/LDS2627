@@ -1,4 +1,5 @@
 using CampusCarpool.Application.Comum;
+using CampusCarpool.Domain.Entities;
 
 namespace CampusCarpool.Application.Viagens;
 
@@ -19,6 +20,19 @@ internal static class ErrosDaViagem
 
     /// <summary>404: a viagem não existe.</summary>
     public static readonly Erro NaoEncontrada = new(TipoErro.NaoEncontrado, "Viagem não encontrada.");
+
+    /// <summary>
+    /// 404 de quem não pode consultar a viagem (A7, RF-F004-06). Numa viagem ativa que já partiu a mensagem diz o
+    /// motivo; nos outros casos não revela nada sobre a viagem.
+    /// </summary>
+    /// <param name="viagem">Viagem que existe mas não é visível a quem consulta.</param>
+    public static Erro NaoVisivel(Viagem viagem)
+    {
+        if (viagem.EstaAtiva && viagem.PartidaEm <= DateTime.UtcNow)
+            return new Erro(TipoErro.NaoEncontrado, "Esta viagem já partiu e já não aceita pedidos.");
+
+        return NaoEncontrada;
+    }
 
     /// <summary>403: o utilizador não é o condutor da viagem.</summary>
     public static readonly Erro Proibido = new(TipoErro.Proibido, "Não tens permissão para gerir esta viagem.");

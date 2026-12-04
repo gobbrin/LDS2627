@@ -111,4 +111,33 @@ public sealed class ServicoMapasEmFalhaHttpTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
     }
+
+    /// <summary>
+    /// RF-F002-17 (RC22-15): o web e o mobile enviam sempre o corpo completo, com a origem e o destino que já estão
+    /// gravados. Com os mapas em baixo, mudar só os lugares e a hora responde 204, mantém a rota guardada e não
+    /// chama os mapas.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task I112_137_PutComCorpoCompletoEMesmosLocais_FuncionaSemMapas(bool semResposta)
+    {
+        var viagemId = await ViagemComPassageiroAceiteAsync();
+        string? rotaAntes = _app.NaBaseDeDados(db => db.Viagens.Single(v => v.Id == viagemId).RotaPontos);
+        int geocodificacoes = _app.Mapas.ChamadasGeocodificacao;
+        int rotas = _app.Mapas.ChamadasRotas;
+        DesligarMapas(semResposta);
+
+        using var resposta = await _clienteCondutor.PutAsJsonAsync(
+            $"/api/v1/viagens/{viagemId}",
+            new { origem = "Porto", destino = "Braga", partidaEm = DateTime.UtcNow.AddDays(2), lugares = 4 });
+
+        Assert.Equal(HttpStatusCode.NoContent, resposta.StatusCode);
+        var gravada = _app.NaBaseDeDados(db => db.Viagens.Single(v => v.Id == viagemId));
+        Assert.Equal(4, gravada.LugaresOferecidos);
+        Assert.NotNull(rotaAntes);
+        Assert.Equal(rotaAntes, gravada.RotaPontos);
+        Assert.Equal(geocodificacoes, _app.Mapas.ChamadasGeocodificacao);
+        Assert.Equal(rotas, _app.Mapas.ChamadasRotas);
+    }
 }

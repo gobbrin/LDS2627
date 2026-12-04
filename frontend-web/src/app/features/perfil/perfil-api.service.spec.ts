@@ -45,8 +45,9 @@ describe('PerfilApiService', () => {
     expect(api.get).toHaveBeenCalledOnceWith('utilizadores/u1', undefined, naPagina);
   });
 
-  it('codifica o id para não poder alterar o caminho do pedido', () => {
-    servico.obterPublico('../me').subscribe();
-    expect(api.get).toHaveBeenCalledOnceWith('utilizadores/..%2Fme', undefined, naPagina);
+  it('passa o GUID no caminho sem codificação', () => {
+    const id = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+    servico.obterPublico(id).subscribe();
+    expect(api.get).toHaveBeenCalledOnceWith(`utilizadores/${id}`, undefined, naPagina);
   });
 });

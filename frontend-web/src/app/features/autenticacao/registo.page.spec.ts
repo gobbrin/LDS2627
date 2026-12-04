@@ -11,6 +11,7 @@ import { SessaoService } from '../../core/sessao.service';
 import { InicioPage } from '../inicio/inicio.page';
 import { LoginPage } from './login.page';
 import { RegistoPage } from './registo.page';
+import { alertasDeCampo, descricaoDoFoco } from '../../../testing/acessibilidade';
 
 describe('I070 — registo de conta', () => {
   const base = 'http://localhost:5100/api/v1';
@@ -93,9 +94,54 @@ describe('I070 — registo de conta', () => {
       expect(botao?.textContent).toContain('A criar a conta');
       http.expectOne(urlRegisto).flush({ mensagem: 'ok' }, { status: 202, statusText: 'Accepted' });
     });
+    it('RC21-03: depois do 202 o foco passa para o título da confirmação', async () => {
+      const { harness, pagina, raiz } = await abrir();
+      pagina.formulario.setValue(validos);
+      raiz.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+      pagina.registar();
+      http.expectOne(urlRegisto).flush({ mensagem: 'ok' }, { status: 202, statusText: 'Accepted' });
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      expect(document.activeElement?.id).toBe('titulo-conta-criada');
+    });
+    it('RC21-D1: não afirma que o email foi enviado (o envio é em segundo plano)', async () => {
+      const { harness, pagina, raiz } = await abrir();
+      pagina.formulario.setValue(validos);
+      pagina.registar();
+      http.expectOne(urlRegisto).flush({ mensagem: 'ok' }, { status: 202, statusText: 'Accepted' });
+      harness.detectChanges();
+      expect(raiz.textContent).not.toContain('Enviámos');
+      expect(raiz.textContent).toContain('Pedimos o envio da ligação para ana@estg.ipp.pt');
+      expect(raiz.textContent).toContain('A ligação não chegou em alguns minutos?');
+    });
+    it('RC21-13: um email colado com espaços nas pontas segue sem eles', async () => {
+      const { harness, pagina, raiz } = await abrir();
+      pagina.formulario.setValue({ ...validos, email: '' });
+      const campo = raiz.querySelector<HTMLInputElement>('#email')!;
+      // O browser tira os espaços das pontas num campo type="email" (HTML, value sanitization).
+      campo.value = '  ana@estg.ipp.pt  ';
+      campo.dispatchEvent(new Event('input'));
+      harness.detectChanges();
+      pagina.registar();
+      const pedido = http.expectOne(urlRegisto);
+      expect(pedido.request.body.email).toBe('ana@estg.ipp.pt');
+      pedido.flush({ mensagem: 'ok' }, { status: 202, statusText: 'Accepted' });
+    });
   });
 
   describe('validação no cliente', () => {
+    it('RC21-11: ao submeter com erros, o foco vai para o primeiro campo inválido', async () => {
+      const { harness, pagina, raiz } = await abrir();
+      pagina.formulario.setValue({ ...validos, email: 'sem-arroba', password: '' });
+      raiz.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+      pagina.registar();
+      harness.detectChanges();
+      http.expectNone(urlRegisto);
+      expect(document.activeElement?.id).toBe('email');
+      // RC28-05: os erros de campo não são alertas; o do email é lido com o campo focado.
+      expect(alertasDeCampo(raiz)).toBe(0);
+      expect(descricaoDoFoco()).toContain('Indica um email válido.');
+    });
     async function recusa(alteracoes: Partial<typeof validos>, mensagem: string) {
       const { harness, pagina, raiz } = await abrir();
       pagina.formulario.setValue({ ...validos, ...alteracoes });
@@ -159,21 +205,6 @@ describe('I070 — registo de conta', () => {
         expect(TestBed.inject(NotificacaoUiService).mensagem()).toBeNull();
       });
     }
-    it('503 da API avisa que a conta existe e esconde o formulário', async () => {
-      const { harness, pagina, raiz } = await abrir();
-      pagina.formulario.setValue(validos);
-      pagina.registar();
-      http
-        .expectOne(urlRegisto)
-        .flush(
-          { erro: 'Conta criada, mas o envio do email falhou.' },
-          { status: 503, statusText: 'Service Unavailable' },
-        );
-      harness.detectChanges();
-      expect(raiz.querySelector('h1')?.textContent).toContain('Falta a confirmação');
-      expect(raiz.querySelector('[role="alert"]')?.textContent).toContain('Conta criada');
-      expect(raiz.querySelector('form')).toBeNull();
-    });
     it('503 da infraestrutura não afirma que a conta foi criada', async () => {
       const { harness, pagina, raiz } = await abrir();
       pagina.formulario.setValue(validos);
@@ -197,7 +228,6 @@ describe('I070 — registo de conta', () => {
     });
     for (const [status, resposta] of [
       [202, { mensagem: 'Verifica o email académico para confirmar a conta.' }],
-      [503, { erro: 'Conta criada, mas o envio do email falhou.' }],
     ] as const) {
       it(`${status} oferece nova ligação com o email preenchido, sem o pôr no URL`, async () => {
         const { harness, pagina, raiz } = await abrir();

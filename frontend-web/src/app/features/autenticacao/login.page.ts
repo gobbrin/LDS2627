@@ -9,7 +9,9 @@ import { NotificacaoUiService } from '../../core/notificacao-ui.service';
 import { ErroApi } from '../../core/erro-api';
 import { destinoInterno } from '../../core/guards';
 import { ErroFormularioComponent } from '../../shared/erro-formulario.component';
+import { focarPrimeiroInvalido } from '../../shared/focar';
 
+// Recolhe o email e a palavra-passe e apresenta o resultado do início de sessão (RF-F001-10).
 @Component({
   selector: 'app-login-page',
   imports: [ReactiveFormsModule, RouterLink, ErroFormularioComponent],
@@ -76,46 +78,44 @@ export class LoginPage {
   private readonly ui = inject(NotificacaoUiService);
   private readonly destroyRef = inject(DestroyRef);
   readonly formulario = inject(FormBuilder).nonNullable.group({
+    // O campo `type="email"` tira os espaços das pontas antes de o Angular ler o valor.
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
   });
   readonly aEntrar = signal(false);
   readonly erro = signal('');
-  readonly campos = signal<Record<string, string[]>>({});
   /** Email da tentativa recusada por falta de confirmação; vazio nos restantes casos. */
   readonly porConfirmar = signal('');
-  errosEmail() {
+  /** Erro de validação do email, mostrado depois de o campo ser tocado. */
+  errosEmail(): string[] {
     const email = this.formulario.controls.email;
-    return (
-      this.campos()['email'] ??
-      this.campos()['Email'] ??
-      (email.touched && email.invalid
-        ? [email.hasError('required') ? 'Indica o teu email académico.' : 'Indica um email válido.']
-        : [])
-    );
+    if (!email.touched || email.valid) return [];
+    return [
+      email.hasError('required') ? 'Indica o teu email académico.' : 'Indica um email válido.',
+    ];
   }
-  errosPassword() {
-    return (
-      this.campos()['password'] ??
-      this.campos()['Password'] ??
-      (this.formulario.controls.password.touched && this.formulario.controls.password.invalid
-        ? ['Indica a tua palavra-passe.']
-        : [])
-    );
+  /** Erro de validação da palavra-passe, mostrado depois de o campo ser tocado. */
+  errosPassword(): string[] {
+    const password = this.formulario.controls.password;
+    if (!password.touched || password.valid) return [];
+    return ['Indica a tua palavra-passe.'];
   }
   entrar() {
     if (this.aEntrar()) return;
     this.formulario.markAllAsTouched();
-    if (this.formulario.invalid) return;
+    if (this.formulario.invalid) {
+      focarPrimeiroInvalido(this.formulario);
+      return;
+    }
     this.ui.limpar();
     this.erro.set('');
-    this.campos.set({});
     this.porConfirmar.set('');
     this.aEntrar.set(true);
     const dados = this.formulario.getRawValue();
-    const email = dados.email.trim();
+    const email = dados.email;
+    // Corpo explícito: só os campos do contrato (um campo a mais dá 400 desde a I112).
     this.auth
-      .login({ ...dados, email })
+      .login({ email, password: dados.password })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.aEntrar.set(false)),
@@ -129,7 +129,6 @@ export class LoginPage {
         },
         error: (erro: ErroApi) => {
           this.erro.set(erro.message);
-          this.campos.set(erro.campos);
           // UC-F001-04 E2: só a falta de confirmação oferece o reenvio em destaque.
           this.porConfirmar.set(erro.status === 403 ? email : '');
           this.formulario.controls.password.reset();

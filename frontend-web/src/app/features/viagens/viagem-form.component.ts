@@ -3,9 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ErroFormularioComponent } from '../../shared/erro-formulario.component';
-import { DadosViagem } from '../../shared/models/viagem';
+import { DadosViagem, LocaisDaViagem } from '../../shared/models/viagem';
 import { diferenteDe } from '../../shared/validadores';
-import { paraPartidaUtc, partidaFutura } from './partida';
+import { paraPartidaUtc, partidaFutura } from '../../shared/datas';
+import { focarPrimeiroInvalido } from '../../shared/focar';
 
 /** P-11: máximo de lugares oferecidos por viagem. */
 const MAXIMO_LUGARES = 8;
@@ -117,6 +118,11 @@ export interface ValoresViagem {
       <button class="primary" type="submit" [disabled]="aGuardar()">
         {{ aGuardar() ? textoEmCurso() : textoSubmeter() }}
       </button>
+      @if (podeSimular()) {
+        <button type="button" [disabled]="aSimular() || aGuardar()" (click)="pedirSimulacao()">
+          {{ aSimular() ? 'A calcular a rota…' : 'Ver nova rota' }}
+        </button>
+      }
       <a class="button" routerLink="/viagens">Cancelar</a>
     </div>
   </form>`,
@@ -130,6 +136,13 @@ export class ViagemFormComponent implements OnInit {
   readonly aGuardar = input(false);
   readonly erro = input('');
   readonly submetido = output<DadosViagem>();
+  /** Edição: mostra «Ver nova rota», que simula a alteração dos locais sem gravar. */
+  readonly podeSimular = input(false);
+  readonly aSimular = input(false);
+  /** Pedido de simulação com os locais escritos (só por clique, nunca ao escrever). */
+  readonly simular = output<LocaisDaViagem>();
+  /** A origem ou o destino mudaram: a rota simulada que estiver no ecrã deixa de valer. */
+  readonly locaisAlterados = output<void>();
   readonly maximoLugares = MAXIMO_LUGARES;
 
   // Validação só para usabilidade: quem decide é a API (RF-F002-02, 03, 04 e 16).
@@ -158,19 +171,24 @@ export class ViagemFormComponent implements OnInit {
     ],
   });
 
+  // Revalida os campos dependentes e avisa o componente pai quando a mudança de local invalida uma simulação anterior.
   constructor() {
     const { origem, destino, data, hora } = this.formulario.controls;
-    origem.valueChanges
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => destino.updateValueAndValidity());
+    origem.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      destino.updateValueAndValidity();
+      this.locaisAlterados.emit();
+    });
+    destino.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.locaisAlterados.emit());
     data.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => hora.updateValueAndValidity());
   }
 
+  // Preenche o formulário com os dados iniciais quando é aberto em modo de edição.
   ngOnInit() {
     const inicial = this.inicial();
     if (inicial) this.formulario.reset(inicial);
   }
 
+  // Devolve o maior valor entre um lugar e os lugares já ocupados (RF-F002-03 e RF-F002-08).
   minimoLugares() {
     return Math.max(1, this.ocupados());
   }
@@ -179,11 +197,13 @@ export class ViagemFormComponent implements OnInit {
     return `De ${this.minimoLugares()} a ${MAXIMO_LUGARES}.`;
   }
 
+  // Indica se o erro do campo já pode ser mostrado: o campo é inválido e já foi tocado.
   invalido(campo: Campo) {
     const controlo = this.formulario.controls[campo];
     return controlo.touched && controlo.invalid;
   }
 
+  // Devolve a primeira mensagem de erro visível do campo, ou uma lista vazia; se os lugares ocupados excederem os oferecidos, diz quantos são (RF-F002-08).
   erros(campo: Campo): string[] {
     if (!this.invalido(campo)) return [];
     const [primeiro] = Object.keys(this.formulario.controls[campo].errors ?? {});
@@ -199,7 +219,11 @@ export class ViagemFormComponent implements OnInit {
     // A hora pode ter passado desde que o campo foi preenchido.
     this.formulario.controls.hora.updateValueAndValidity();
     this.formulario.markAllAsTouched();
-    if (this.formulario.invalid) return;
+    if (this.formulario.invalid) {
+      // RC22-06: o foco vai para o primeiro campo a corrigir.
+      focarPrimeiroInvalido(this.formulario);
+      return;
+    }
     const { origem, destino, data, hora, lugares } = this.formulario.getRawValue();
     this.submetido.emit({
       origem: origem.trim(),
@@ -209,6 +233,27 @@ export class ViagemFormComponent implements OnInit {
     });
   }
 
+  /**
+   * Valida só a origem e o destino e pede a simulação (a hora e os lugares não mudam a rota).
+   * Com um dos dois inválido mostra os erros e não emite nada.
+   */
+  pedirSimulacao() {
+    const { origem, destino } = this.formulario.controls;
+    origem.markAsTouched();
+    destino.markAsTouched();
+    if (origem.invalid || destino.invalid) return;
+    this.simular.emit({ origem: origem.value.trim(), destino: destino.value.trim() });
+  }
+
+  /**
+   * Indica se o condutor mudou algum campo e ainda não guardou (RC22-09): a página de gestão pede
+   * confirmação antes de sair. Devolve `false` durante a gravação (a página vai reler a viagem).
+   */
+  temAlteracoesPorGuardar() {
+    return this.formulario.dirty && !this.aGuardar();
+  }
+
+  // Assinala uma proposta abaixo dos lugares ocupados. Um valor vazio fica a cargo da validação de campo obrigatório (RF-F002-08).
   private validarOcupados(controlo: AbstractControl<number | null>) {
     return controlo.value !== null && controlo.value < this.ocupados() ? { ocupados: true } : null;
   }

@@ -45,6 +45,32 @@ public sealed class RestricoesBaseDeDadosTests : IDisposable
     public void Dispose() => _app.Dispose();
 
     [Theory]
+    [InlineData("Avisos", "CondutorId", "ViagemId")]
+    [InlineData("Mensagens", "ViagemId", "RemetenteId")]
+    public void I112_ColunasDescontinuadasAusentesNoEsquema(string tabela, string removida, string mantida)
+    {
+        var colunas = _app.NaBaseDeDados(db =>
+        {
+            var ligacao = db.Database.GetDbConnection();
+            db.Database.OpenConnection();
+            try
+            {
+                using var comando = ligacao.CreateCommand();
+                // Nomes de tabela fixos nos InlineData. A leitura de metadados não precisa de dados.
+                comando.CommandText = $"SELECT * FROM {tabela} WHERE 1 = 0";
+                using var leitor = comando.ExecuteReader();
+                return Enumerable.Range(0, leitor.FieldCount).Select(leitor.GetName).ToArray();
+            }
+            finally
+            {
+                db.Database.CloseConnection();
+            }
+        });
+        Assert.Contains(mantida, colunas);
+        Assert.DoesNotContain(removida, colunas);
+    }
+
+    [Theory]
     [InlineData("UPDATE Viagens SET LugaresOferecidos = 9, LugaresDisponiveis = 9")]
     [InlineData("UPDATE Viagens SET LugaresOferecidos = 0, LugaresDisponiveis = 0")]
     [InlineData("UPDATE Viagens SET LugaresDisponiveis = 4")]
@@ -58,7 +84,7 @@ public sealed class RestricoesBaseDeDadosTests : IDisposable
     }
 
     /// <summary>
-    /// BE-33 (modelo de dados v07): cada restrição nova recusa a linha que a viola, pelo nome. O pedido preparado no
+    /// I112 (modelo de dados v07): cada restrição nova recusa a linha que a viola, pelo nome. O pedido preparado no
     /// construtor tem só a recolha (Maia, com coordenadas) e está pendente; cada SQL estraga uma única regra.
     /// As restrições numéricas da viagem só existem em SQL Server (ver <c>MigracoesSqlServerTests</c>).
     /// </summary>
@@ -75,7 +101,7 @@ public sealed class RestricoesBaseDeDadosTests : IDisposable
         Assert.Contains(restricao, erro.Message, StringComparison.Ordinal);
     }
 
-    /// <summary>BE-33: uma ligação externa só pode ser http ou https, e um aviso não pode ser só espaços.</summary>
+    /// <summary>Uma ligação externa só pode ser http ou https, e um aviso não pode ser só espaços.</summary>
     [Theory]
     [InlineData("INSERT INTO LigacoesExternas (Id, UtilizadorId, Url, Ordem) VALUES ('{0}', '{1}', 'ftp://exemplo.pt', 0)", "CK_LigacoesExternas_Url")]
     [InlineData("INSERT INTO Avisos (Id, ViagemId, Conteudo, CriadoEm) VALUES ('{0}', '{2}', '   ', '2030-01-01')", "CK_Avisos_Conteudo")]
@@ -91,7 +117,7 @@ public sealed class RestricoesBaseDeDadosTests : IDisposable
     // O EF guarda os Guid em maiúsculas no SQLite; o SQL Server aceita os dois.
     private static string Maiusculas(Guid id) => id.ToString().ToUpperInvariant();
 
-    /// <summary>BE-33: os dados válidos continuam a gravar (a mesma linha com o ponto e a aceitação completos).</summary>
+    /// <summary>Os dados válidos continuam a gravar (a mesma linha com o ponto e a aceitação completos).</summary>
     [Fact]
     public void I112_98_PedidoAceiteComDataEPontoCompleto_Grava()
     {

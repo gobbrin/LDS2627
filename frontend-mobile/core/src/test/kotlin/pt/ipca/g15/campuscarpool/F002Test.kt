@@ -16,7 +16,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import pt.ipca.g15.campuscarpool.data.remote.ApiFactory
 import pt.ipca.g15.campuscarpool.data.repository.ViagemRepository
 import pt.ipca.g15.campuscarpool.data.session.SessaoManager
 import pt.ipca.g15.campuscarpool.domain.DataHoraFormatter
@@ -136,6 +135,26 @@ class DataHoraFormatterTest {
         DataHoraFormatter.formatar("2026-12-01T09:30:00Z", ZoneOffset.UTC)
     )
 
+    @Test fun duracaoEmHorasEMinutosComoNoWeb() {
+        assertEquals("59 min", DataHoraFormatter.duracao(59))
+        assertEquals("1 h 0 min", DataHoraFormatter.duracao(60))
+        assertEquals("1 h 11 min", DataHoraFormatter.duracao(71))
+    }
+
+    /** Desenho A (A3, decisão 8): cabeçalho do dia da pesquisa por extenso, em hora de Portugal. */
+    @Test fun diaPorExtensoEmHoraDePortugal() {
+        assertEquals(
+            "Segunda-feira, 30 de novembro",
+            DataHoraFormatter.diaPorExtenso("2026-11-30T07:40:00Z")
+        )
+        // 23:30 UTC no verão já é 00:30 do dia seguinte em Portugal (UTC+1).
+        assertEquals(
+            "Quinta-feira, 2 de julho",
+            DataHoraFormatter.diaPorExtenso("2026-07-01T23:30:00Z")
+        )
+        assertEquals("ontem", DataHoraFormatter.diaPorExtenso("ontem"))
+    }
+
     @Test fun partidaIlegivelMostraOTextoRecebido() {
         assertEquals("ontem", DataHoraFormatter.formatar("ontem"))
         assertNull(DataHoraFormatter.campos("ontem"))
@@ -147,6 +166,15 @@ class DataHoraFormatterTest {
         assertEquals(Instant.parse("2026-12-25T00:00:00Z").toEpochMilli(), millis)
         assertEquals("25/12/2026", DataHoraFormatter.dataDoCalendario(millis!!))
         assertNull(DataHoraFormatter.paraCalendario(""))
+    }
+
+    /**
+     * RC22-17 (RNF-FIA-04): nas mudanças de hora, como no web, a hora repetida de outubro usa a
+     * primeira (ainda de verão) e a hora que falta em março avança uma hora.
+     */
+    @Test fun mudancasDeHoraIguaisAoWeb() {
+        assertEquals("2026-10-25T00:30:00Z", DataHoraFormatter.paraUtc("25/10/2026", "01:30"))
+        assertEquals("2027-03-28T01:30:00Z", DataHoraFormatter.paraUtc("28/03/2027", "01:30"))
     }
 
     @Test fun horaComDoisDigitos() = assertEquals("07:05", DataHoraFormatter.hora(7, 5))
@@ -178,7 +206,7 @@ class ViagemRepositoryTest {
         val base = server.url("/api/v1/")
         val sessao = SessaoManager(Memoria(), base.toString(), scope) { 0 }
         sessao.iniciar(TokenAcesso(token(), 3600))
-        viagens = ViagemRepository(ApiFactory.criar(base, sessao))
+        viagens = ViagemRepository(apiDeTeste(base, sessao))
     }
 
     @After fun limpar() {
@@ -208,15 +236,38 @@ class ViagemRepositoryTest {
         assertEquals(3, corpo.get("lugares").asInt)
     }
 
-    @Test fun listaAsViagensAtivas() = runBlocking {
+    /** I112 (D-4): `GET /viagens/minhas` devolve o envelope paginado, não uma lista. */
+    @Test fun listaAsViagensAtivasDoEnvelopePaginado() = runBlocking {
         resposta(
             200,
-            "[{\"id\":\"$id\",\"origem\":\"Barcelos\",\"destino\":\"Braga\"," +
-                "\"partidaEm\":\"2026-12-01T09:30:00Z\",\"lugaresOferecidos\":3,\"lugaresDisponiveis\":2}]"
+            "{\"total\":1,\"pagina\":1,\"tamanho\":100,\"viagens\":[{\"id\":\"$id\"," +
+                "\"origem\":\"Barcelos\",\"destino\":\"Braga\"," +
+                "\"partidaEm\":\"2026-12-01T09:30:00Z\",\"lugaresOferecidos\":3," +
+                "\"lugaresDisponiveis\":2}]}"
         )
         val r = viagens.listarMinhas() as Resultado.Sucesso
         assertEquals(3, r.valor.single().lugaresOferecidos)
-        assertEquals("/api/v1/viagens/minhas", server.takeRequest().path)
+        assertEquals("/api/v1/viagens/minhas?pagina=1&tamanho=100", server.takeRequest().path)
+    }
+
+    /** Compatibilidade com versões publicadas que ainda devolvem a lista sem envelope. */
+    @Test fun listaAsViagensAceitaArrayLegadoDaApi() = runBlocking {
+        resposta(
+            200,
+            "[{\"id\":\"$id\",\"origem\":\"Barcelos\",\"destino\":\"Braga\"," +
+                "\"partidaEm\":\"2026-12-01T09:30:00Z\",\"lugaresOferecidos\":3," +
+                "\"lugaresDisponiveis\":2}]"
+        )
+        val r = viagens.listarMinhas() as Resultado.Sucesso
+        assertEquals(1, r.valor.size)
+        assertEquals(3, r.valor.single().lugaresOferecidos)
+        assertEquals("/api/v1/viagens/minhas?pagina=1&tamanho=100", server.takeRequest().path)
+    }
+
+    @Test fun listaDasViagensComErroDevolveAFalha() = runBlocking {
+        resposta(400, "{\"erro\":\"O tamanho da página tem de estar entre 1 e 100.\"}")
+        val r = viagens.listarMinhas() as Resultado.Falha
+        assertEquals("O tamanho da página tem de estar entre 1 e 100.", r.mensagem)
     }
 
     @Test fun detalheComCamposANull() = runBlocking {
@@ -241,6 +292,12 @@ class ViagemRepositoryTest {
         val pedido = server.takeRequest()
         assertEquals("PUT", pedido.method)
         assertEquals("/api/v1/viagens/$id", pedido.path)
+        // RC22-17: o corpo é o do contrato (um campo a mais daria 400 no backend).
+        val corpo = JsonParser.parseString(pedido.body.readUtf8()).asJsonObject
+        assertEquals(setOf("origem", "destino", "partidaEm", "lugares"), corpo.keySet())
+        assertEquals("Barcelos", corpo.get("origem").asString)
+        assertEquals("2026-12-01T09:30:00Z", corpo.get("partidaEm").asString)
+        assertEquals(3, corpo.get("lugares").asInt)
     }
 
     @Test fun indisponibilizarSemCorpoNemEliminacao() = runBlocking {
@@ -249,6 +306,49 @@ class ViagemRepositoryTest {
         val pedido = server.takeRequest()
         assertEquals("POST", pedido.method)
         assertEquals("/api/v1/viagens/$id/indisponibilizar", pedido.path)
+        assertEquals(0L, pedido.bodySize)
+    }
+
+    /** RC22-D1 (UC-F002-05, A1): `POST /viagens/{id}/concluir` sem corpo; 204. */
+    @Test fun concluirSemCorpo() = runBlocking {
+        resposta(204)
+        assertEquals(Resultado.Sucesso(Unit), viagens.concluir(id))
+        val pedido = server.takeRequest()
+        assertEquals("POST", pedido.method)
+        assertEquals("/api/v1/viagens/$id/concluir", pedido.path)
+        assertEquals(0L, pedido.bodySize)
+    }
+
+    @Test fun concluirAntesDaPartidaTrazOConflito() = runBlocking {
+        val mensagem = "A viagem só pode ser concluída depois da partida e enquanto estiver ativa."
+        resposta(409, "{\"erro\":\"$mensagem\"}")
+        val r = viagens.concluir(id) as Resultado.Falha
+        assertEquals(409, r.status)
+        assertEquals(mensagem, r.mensagem)
+    }
+
+    /** RC22-10: com `total` 101 pede a 2.ª página e devolve as 101 viagens. */
+    @Test fun listaPedeTodasAsPaginas() = runBlocking {
+        val viagem = "{\"id\":\"$id\",\"origem\":\"Barcelos\",\"destino\":\"Braga\"," +
+            "\"partidaEm\":\"2026-12-01T09:30:00Z\",\"lugaresOferecidos\":3," +
+            "\"lugaresDisponiveis\":2}"
+        val viagemComId: (Int) -> String = { numero ->
+            viagem.replace(
+                "\"id\":\"$id\"",
+                "\"id\":\"00000000-0000-0000-0000-${numero.toString().padStart(12, '0')}\""
+            )
+        }
+        val cem = (1..100).joinToString(",") { viagemComId(it) }
+
+        resposta(200, "{\"total\":101,\"pagina\":1,\"tamanho\":100,\"viagens\":[$cem]}")
+        resposta(
+            200,
+            "{\"total\":101,\"pagina\":2,\"tamanho\":100,\"viagens\":[${viagemComId(101)}]}"
+        )
+        val r = viagens.listarMinhas() as Resultado.Sucesso
+        assertEquals(101, r.valor.size)
+        assertEquals("/api/v1/viagens/minhas?pagina=1&tamanho=100", server.takeRequest().path)
+        assertEquals("/api/v1/viagens/minhas?pagina=2&tamanho=100", server.takeRequest().path)
     }
 
     @Test fun falhaDoServicoDeMapasTrazAMensagemDaApiRfF00217() = runBlocking {
@@ -259,9 +359,10 @@ class ViagemRepositoryTest {
     }
 
     @Test fun conflitoTrazOEstado() = runBlocking {
-        resposta(409, "{\"erro\":\"A viagem já não está ativa.\"}")
+        val mensagem = "A viagem já partiu ou já não está ativa: não pode ser alterada."
+        resposta(409, "{\"erro\":\"$mensagem\"}")
         val r = viagens.alterar(id, dados) as Resultado.Falha
         assertEquals(409, r.status)
-        assertEquals("A viagem já não está ativa.", r.mensagem)
+        assertEquals(mensagem, r.mensagem)
     }
 }

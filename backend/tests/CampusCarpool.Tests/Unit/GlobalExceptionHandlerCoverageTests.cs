@@ -7,7 +7,7 @@ using Xunit;
 
 namespace CampusCarpool.Tests.Unit;
 
-/// <summary>O <c>GlobalExceptionHandler</c> escreve <c>{ erro }</c> com o código e o texto esperados (BE-08, I112).</summary>
+/// <summary>O <c>GlobalExceptionHandler</c> escreve <c>{ erro }</c> com o código e o texto esperados (I112).</summary>
 public sealed class GlobalExceptionHandlerCoverageTests
 {
     [Theory]
@@ -31,5 +31,24 @@ public sealed class GlobalExceptionHandlerCoverageTests
         JsonProperty campo = Assert.Single(json.RootElement.EnumerateObject());
         Assert.Equal("erro", campo.Name);
         Assert.Equal(negocio ? "Conflito" : GlobalExceptionHandler.MensagemErroInterno, campo.Value.GetString());
+    }
+
+    /// <summary>RC28-01: um pedido mal recebido pelo servidor mantém o seu código (413), em vez de passar a 500.</summary>
+    [Theory]
+    [InlineData(413, "O pedido é demasiado grande.")]
+    [InlineData(400, "Pedido inválido.")]
+    public async Task I112_159_PedidoRecusadoPeloServidor_MantemOCodigo(int codigo, string mensagem)
+    {
+        var handler = new GlobalExceptionHandler(NullLogger<GlobalExceptionHandler>.Instance);
+        using var corpo = new MemoryStream();
+        var contexto = new DefaultHttpContext();
+        contexto.Response.Body = corpo;
+
+        await handler.TryHandleAsync(contexto, new BadHttpRequestException("Request body too large.", codigo), CancellationToken.None);
+
+        Assert.Equal(codigo, contexto.Response.StatusCode);
+        corpo.Position = 0;
+        using JsonDocument json = await JsonDocument.ParseAsync(corpo);
+        Assert.Equal(mensagem, json.RootElement.GetProperty("erro").GetString());
     }
 }

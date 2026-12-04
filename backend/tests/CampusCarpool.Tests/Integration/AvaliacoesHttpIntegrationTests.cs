@@ -317,7 +317,7 @@ public sealed class AvaliacoesHttpIntegrationTests
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
     /// <summary>
-    /// BE-14, DEF-BE-041: o autor lê a avaliação que deu (para o ecrã de alteração); sem avaliação dá 404 com <c>erro</c>.
+    /// DEF-BE-041: o autor lê a avaliação que deu (para o ecrã de alteração); sem avaliação dá 404 com <c>erro</c>.
     /// </summary>
     [Fact]
     public async Task BE14_ObterMinha_DevolveValorDadoOu404()
@@ -350,7 +350,7 @@ public sealed class AvaliacoesHttpIntegrationTests
         await RespostasDeErro.AssertErroAsync(doOutro, HttpStatusCode.NotFound, "Não existe uma avaliação sua para este utilizador.");
     }
 
-    /// <summary>BE-14: as avaliações de uma conta por confirmar não são públicas (404 com <c>erro</c>, como o perfil).</summary>
+    /// <summary>As avaliações de uma conta por confirmar não são públicas (404 com <c>erro</c>, como o perfil).</summary>
     [Fact]
     public async Task BE14_ConsultarContaPorConfirmar_Devolve404()
     {
@@ -379,4 +379,93 @@ public sealed class AvaliacoesHttpIntegrationTests
         Assert.Equal(0, corpo.RootElement.GetProperty("totalAvaliacoes").GetInt32());
         Assert.Equal(JsonValueKind.Null, corpo.RootElement.GetProperty("classificacaoMedia").ValueKind);
     }
+
+    /// <summary>
+    /// RC27-D1: <c>GET /avaliacoes/utilizadores/{id}/viagem-comum</c> devolve só <c>{ viagemId }</c> da viagem concluída
+    /// mais recente em comum, com a regra P-16 (condutor e passageiro, ou dois passageiros aceites); um pedido pendente,
+    /// uma viagem ainda ativa e o próprio dão 404 com <c>erro</c>.
+    /// </summary>
+    [Fact]
+    public async Task I112_144_ViagemComum_DevolveAViagemMaisRecente_E404SemViagemConcluidaEmComum()
+    {
+        using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        // Viagem 1 (há 2 dias): condutor e passageiro aceite (do PrepararViagemAsync).
+        var (viagemAntiga, passageiroId, condutorId) = await PrepararViagemAsync(factory);
+        var outroAceite = new Utilizador { Nome = "Outro aceite", Email = "outro.aceite.comum@estg.ipp.pt", EmailConfirmado = true };
+        var pendente = new Utilizador { Nome = "Pendente", Email = "pendente.comum@estg.ipp.pt", EmailConfirmado = true };
+        var daViagemAtiva = new Utilizador { Nome = "Ativa", Email = "ativa.comum@estg.ipp.pt", EmailConfirmado = true };
+        Guid viagemRecente;
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CampusCarpoolDbContext>();
+            db.Utilizadores.AddRange(outroAceite, pendente, daViagemAtiva);
+
+            // Viagem 2 (há 1 dia), concluída com o mesmo condutor e o mesmo passageiro: é esta que se devolve.
+            var recente = NovaViagem(condutorId, EstadoViagem.Concluida, DateTime.UtcNow.AddDays(-1));
+            var ativa = NovaViagem(condutorId, EstadoViagem.Ativa, DateTime.UtcNow.AddDays(1));
+            db.Viagens.AddRange(recente, ativa);
+            db.Participacoes.AddRange(
+                NovaParticipacao(recente, passageiroId, EstadoParticipacao.Aceite),
+                NovaParticipacao(await db.Viagens.SingleAsync(v => v.Id == viagemAntiga), outroAceite.Id, EstadoParticipacao.Aceite),
+                NovaParticipacao(await db.Viagens.SingleAsync(v => v.Id == viagemAntiga), pendente.Id, EstadoParticipacao.Pendente),
+                NovaParticipacao(ativa, daViagemAtiva.Id, EstadoParticipacao.Aceite));
+            await db.SaveChangesAsync();
+            viagemRecente = recente.Id;
+        }
+
+        Autenticar(client, passageiroId);
+
+        // Passageiro e condutor: a viagem concluída mais recente, e só o campo viagemId.
+        var resposta = await client.GetAsync($"/api/v1/avaliacoes/utilizadores/{condutorId}/viagem-comum");
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        using (var corpo = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(["viagemId"], corpo.RootElement.EnumerateObject().Select(p => p.Name).ToArray());
+            Assert.Equal(viagemRecente, corpo.RootElement.GetProperty("viagemId").GetGuid());
+        }
+
+        // Dois passageiros aceites na mesma viagem concluída também viajaram juntos (P-16).
+        var doisPassageiros = await client.GetAsync($"/api/v1/avaliacoes/utilizadores/{outroAceite.Id}/viagem-comum");
+        Assert.Equal(HttpStatusCode.OK, doisPassageiros.StatusCode);
+
+        // Pedido pendente, viagem ainda ativa e o próprio: 404 com a mensagem.
+        await RespostasDeErro.AssertErroAsync(
+            await client.GetAsync($"/api/v1/avaliacoes/utilizadores/{pendente.Id}/viagem-comum"),
+            HttpStatusCode.NotFound, "Não há uma viagem concluída em comum com este utilizador.");
+        Autenticar(client, condutorId);
+        await RespostasDeErro.AssertErroAsync(
+            await client.GetAsync($"/api/v1/avaliacoes/utilizadores/{daViagemAtiva.Id}/viagem-comum"),
+            HttpStatusCode.NotFound, "Não há uma viagem concluída em comum com este utilizador.");
+        await RespostasDeErro.AssertErroAsync(
+            await client.GetAsync($"/api/v1/avaliacoes/utilizadores/{condutorId}/viagem-comum"),
+            HttpStatusCode.NotFound, "Utilizador não encontrado.");
+    }
+
+    /// <summary>Viagem mínima para os testes da viagem em comum.</summary>
+    private static Viagem NovaViagem(Guid condutorId, EstadoViagem estado, DateTime partidaEm) => new()
+    {
+        DestinoLatitude = 41.55m,
+        CondutorId = condutorId,
+        Origem = "Porto",
+        Destino = "Braga",
+        PartidaEm = partidaEm,
+        Estado = estado,
+        LugaresOferecidos = 3,
+        LugaresDisponiveis = 2
+    };
+
+    /// <summary>Participação mínima num estado dado (com <c>AceiteEm</c> quando é aceite, como pede a BD).</summary>
+    private static Participacao NovaParticipacao(Viagem viagem, Guid passageiroId, EstadoParticipacao estado) => new()
+    {
+        Destino = viagem.Destino,
+        DestinoLatitude = viagem.DestinoLatitude,
+        DestinoLongitude = viagem.DestinoLongitude,
+        ViagemId = viagem.Id,
+        PassageiroId = passageiroId,
+        AceiteEm = estado == EstadoParticipacao.Aceite ? DateTime.UtcNow : null,
+        Estado = estado
+    };
 }

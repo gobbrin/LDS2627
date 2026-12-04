@@ -12,12 +12,15 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import pt.ipca.g15.campuscarpool.domain.model.Sessao
 
+// Guarda a sessão cifrada nas preferências, com a chave mantida no Android Keystore.
 // A extensão edit { } da KTX não devolve o resultado do commit(), de que dependem guardar e limpar.
 @SuppressLint("UseKtx")
 class AndroidSessionStore(context: Context) : SessionStore {
     private val prefs = context.getSharedPreferences("sessao_cifrada", Context.MODE_PRIVATE)
     private val gson = Gson()
     private val alias = "campuscarpool.sessao.v1"
+
+    // Devolve a chave AES da sessão, gerando-a no Android Keystore quando ainda não existe.
     private fun chave(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(alias, null) as? SecretKey)?.let { return it }
@@ -32,6 +35,9 @@ class AndroidSessionStore(context: Context) : SessionStore {
             )
         }.generateKey()
     }
+
+    // Cifra a sessão recebida e grava o conteúdo e o vetor de
+    // inicialização em conjunto. Sinaliza uma falha de gravação.
     override fun guardar(sessao: Sessao) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
             init(Cipher.ENCRYPT_MODE, chave())
@@ -46,6 +52,8 @@ class AndroidSessionStore(context: Context) : SessionStore {
             "Não foi possível guardar a sessão."
         }
     }
+
+    // Recupera a sessão cifrada. Devolve null se estiver ausente e limpa os dados quando não os consegue ler.
     override fun ler(): Sessao? {
         val conteudo = prefs.getString("conteudo", null) ?: return null
         return try {
@@ -62,6 +70,8 @@ class AndroidSessionStore(context: Context) : SessionStore {
             null
         }
     }
+
+    // Apaga os dados da sessão.
     override fun limpar() {
         if (!prefs.edit().clear().commit()) {
             // Se a remoção falhar, inutiliza a chave para impedir recuperação do token.

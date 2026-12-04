@@ -39,12 +39,24 @@ public sealed class I051ValidacoesControllersTests
     [InlineData("Aluno", "aluno@estg.ipp.pt", "1234567890", PalavraPasseFraca)]    // P-08: sem letra.
     [InlineData("Aluno", "", "password123456", "Indica o email.")]
     [InlineData("Aluno com um nome muito comprido que passa dos cem caracteres permitidos pela regra do registo de conta", "aluno@estg.ipp.pt", "password123456", "O nome tem no máximo 100 caracteres.")]
-    /// <remarks>BE-09 e BE-15: cada regra tem a sua mensagem.</remarks>
+    /// <remarks>I112: cada regra tem a sua mensagem.</remarks>
     public async Task F001_RegistoInvalido_Devolve400(string nome, string email, string password, string mensagem)
     {
         var controller = ServicosDeTeste.CriarAutenticacaoController(null!, null!, null!);
         var result = await controller.Registar(new AutenticacaoController.Registo(nome, email, password), default);
         RespostasDeErro.AssertErro(result, 400, mensagem);
+    }
+
+    /// <summary>RC21-15 (RNF-USA-02): um email com mais de 255 caracteres recebe «Email inválido.», e não a mensagem do domínio.</summary>
+    [Fact]
+    public async Task I112_131_RegistoComEmailComprido_DizQueOEmailEInvalido()
+    {
+        var email = new string('a', 250) + "@estg.ipp.pt";
+        var controller = ServicosDeTeste.CriarAutenticacaoController(null!, null!, null!);
+
+        var result = await controller.Registar(new AutenticacaoController.Registo("Aluno", email, "password123456"), default);
+
+        RespostasDeErro.AssertErro(result, 400, "Email inválido.");
     }
 
     [Theory]
@@ -153,7 +165,7 @@ public sealed class I051ValidacoesControllersTests
     [InlineData(-1, 20, "A página começa em 1.")]
     public async Task F003_PesquisaComPaginacaoInvalida_Devolve400(int pagina, int tamanho, string mensagem)
     {
-        // BE-41: uma mensagem por regra, a mesma em todas as listas paginadas (Paginacao.Validar).
+        // Uma mensagem por regra, a mesma em todas as listas paginadas (Paginacao.Validar).
         var controller = new PesquisaController(null!);
         var result = await controller.Pesquisar(null, null, null, null, pagina, tamanho);
         RespostasDeErro.AssertErro(result, 400, mensagem);

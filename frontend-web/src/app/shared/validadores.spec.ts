@@ -1,5 +1,5 @@
 import { FormControl, FormGroup } from '@angular/forms';
-import { igualA, palavraPasseForte, urlHttp } from './validadores';
+import { diferenteDe, igualA, palavraPasseForte, urlHttp } from './validadores';
 
 describe('I070 — validadores', () => {
   describe('urlHttp (RF-F001-16)', () => {
@@ -58,6 +58,27 @@ describe('I070 — validadores', () => {
     });
     it('recusa valores diferentes', () => {
       expect(confirmacao('abc', 'abd').hasError('diferente')).toBeTrue();
+    });
+  });
+
+  // I089: a normalização passou a aceitar só texto (antes convertia qualquer valor com String).
+  describe('diferenteDe (RF-F002-04)', () => {
+    function destino(origem: unknown, valor: unknown) {
+      const controlo = new FormControl(valor, [diferenteDe('origem')]);
+      new FormGroup({ origem: new FormControl(origem), destino: controlo });
+      controlo.updateValueAndValidity();
+      return controlo;
+    }
+
+    it('recusa o mesmo texto, sem distinguir maiúsculas nem espaços nas pontas', () => {
+      expect(destino('Porto', '  porto ').hasError('diferente')).toBeTrue();
+    });
+    it('aceita textos diferentes e o destino vazio', () => {
+      expect(destino('Porto', 'Braga').valid).toBeTrue();
+      expect(destino('Porto', '').valid).toBeTrue();
+    });
+    it('trata um valor que não é texto como vazio', () => {
+      expect(destino(5, 5).valid).toBeTrue();
     });
   });
 });

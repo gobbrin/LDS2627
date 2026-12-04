@@ -59,7 +59,7 @@ public sealed class ViagensController(
     {
         if (User.IdUtilizador() is not Guid userId) return Unauthorized();
 
-        // D-4: a lista é paginada; a paginação valida-se aqui (BE-41).
+        // D-4: a lista é paginada; a paginação valida-se aqui (I112).
         if (Paginacao.Validar(pagina, tamanho) is { } paginacaoInvalida)
             return this.RespostaDeErro(paginacaoInvalida);
 

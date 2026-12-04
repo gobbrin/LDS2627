@@ -3,7 +3,7 @@ using CampusCarpool.Domain.Entities;
 namespace CampusCarpool.Application.Rotas;
 
 // Modelo interno da rota: usado pelo cálculo, pela gravação em Viagem.RotaPontos e pela simulação. Não sai na API;
-// as respostas usam os tipos de DtosRotas.cs (BE-06).
+// as respostas usam os tipos de DtosRotas.cs (I112).
 
 /// <summary>Troço entre dois pontos consecutivos, com distância (km) e duração (min).</summary>
 public sealed record SegmentoRota(

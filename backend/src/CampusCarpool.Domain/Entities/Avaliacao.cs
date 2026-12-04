@@ -50,7 +50,7 @@ public sealed class Avaliacao
         return avaliacao;
     }
 
-    /// <summary>Substitui o valor (RF-F007-05). A data de criação mantém-se (DO-10, P-22 por decidir).</summary>
+    /// <summary>Substitui o valor (RF-F007-05). A data de criação mantém-se (DO-10, P-22 v06).</summary>
     /// <param name="classificacao">Novo valor, de 1 a 5.</param>
     /// <exception cref="RegraDeNegocioException">Valor fora de 1 a 5.</exception>
     public void Alterar(int classificacao)

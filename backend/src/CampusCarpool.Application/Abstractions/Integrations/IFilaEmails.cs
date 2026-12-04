@@ -1,7 +1,7 @@
 namespace CampusCarpool.Application.Abstractions.Integrations;
 
 /// <summary>
-/// Fila de emails de confirmação à espera de envio, para o registo e o reenvio não esperarem pelo Brevo (BE-12).
+/// Fila de emails de confirmação à espera de envio, para o registo e o reenvio não esperarem pelo Brevo (I112).
 /// </summary>
 /// <remarks>
 /// O mesmo padrão dos push (<see cref="IFilaNotificacoesPush"/>): o <c>AutenticacaoService</c> enfileira e o

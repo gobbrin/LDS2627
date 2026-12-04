@@ -1,8 +1,10 @@
-# Campus Carpool — base frontend mobile (I077)
+# Campus Carpool — frontend mobile
 
-G15 · LDS2627 · M4 · Sprint07 · v01 · 08-11-2026
+G15 · LDS2627 · M4 · v02 · 21-11-2026 (S07, S08 e I084 alinhados com o backend da I112)
 
-Projeto Android nativo em Kotlin e Jetpack Compose, mínimo Android10/API29. Esta entrega estabelece a base de I077: ecrã inicial, login de conta já confirmada, sessão persistida de forma cifrada, navegação protegida, consulta básica do perfil próprio, cliente da API e tratamento de erros. A I078 acrescenta F001 completa: registo, confirmação da conta, nova ligação de confirmação, início e fim de sessão, consulta e edição do próprio perfil, ligações externas e perfil público de outros utilizadores. A I079 acrescenta F002: criar, consultar, alterar e indisponibilizar as próprias viagens, com o estado e os lugares disponíveis. Não é a implementação completa de F003–F009, que pertencem aos incrementos seguintes.
+> **Guia do código:** [`docs/frontend-mobile/arquitetura/GUIA-DO-CODIGO.md`](../docs/frontend-mobile/arquitetura/GUIA-DO-CODIGO.md) explica como as peças encaixam, onde está cada funcionalidade e as armadilhas. Este README trata de compilar, configurar e verificar.
+
+Projeto Android nativo em Kotlin e Jetpack Compose, mínimo Android10/API29. Esta entrega estabelece a base de I077: ecrã inicial, login de conta já confirmada, sessão persistida de forma cifrada, navegação protegida, consulta básica do perfil próprio, cliente da API e tratamento de erros. A I078 acrescenta F001 completa: registo, confirmação da conta, nova ligação de confirmação, início e fim de sessão, consulta e edição do próprio perfil, ligações externas e perfil público de outros utilizadores. A I079 acrescenta F002: criar, consultar, alterar e indisponibilizar as próprias viagens, com o estado e os lugares disponíveis. O S08 (I080 a I083) acrescenta a pesquisa e o detalhe com mapa (F003, F008), as participações com simulação (F004), as mensagens e os avisos (F005), as notificações, o push FCM e o tempo real com bilhete (F006); a I084 acrescenta as avaliações e o histórico (F007, F009).
 
 A implementação está preparada para revisão; a aceitação final depende das verificações Android e das pendências registadas em [`VALIDACAO.md`](../docs/frontend-mobile/evidencias/VALIDACAO.md). Não existe aprovação de revisor/auditor nem publicação remota implícita neste pacote.
 
@@ -63,7 +65,7 @@ A API envia por email a ligação `Frontend:ConfirmUrl?token=…`, que por omiss
 
 Uma ligação `https` não abre a aplicação diretamente: as App Links exigem um domínio publicado com `assetlinks.json`, que o projeto ainda não tem.
 
-Sem Serviço de Email configurado, o registo devolve 503 e a conta fica criada; a confirmação usa então o token da base de dados ou a API local de teste.
+O registo responde sempre 202 e o email segue em segundo plano (I112); sem Serviço de Email configurado, a confirmação usa o token da base de dados ou a API local de teste.
 
 Para abrir o perfil público de outro utilizador num dispositivo de teste:
 
@@ -91,13 +93,16 @@ adb shell am start -a android.intent.action.VIEW -d "campuscarpool://utilizadore
 | `core/.../data/session` | Interface SessionStore e SessaoManager: restauro/expiração/limpeza |
 | `app/.../data/session/AndroidSessionStore` | AES-GCM, chave no Android Keystore e conteúdo cifrado nas preferências |
 | `app/.../data/remote/ConnectivityMonitor` | Indicação de ligação; não implementa modo offline |
-| `core/.../domain/model` | DTOs e resultados usados pela base |
+| `core/.../domain/model` | DTOs S07 e resultados |
+| `core/.../data/remote/ComunidadeApi`, `ModelosComunidade` | Pedidos e modelos S08/S09 (pesquisa, participações, mensagens, avisos, notificações, push, bilhete do hub, avaliações, histórico) |
+| `app/.../ui/comunidade` | Ecrãs e ViewModels S08/S09; `DetalheViagemScreen` (`viagem/{id}`), `ConversaScreen` (`conversa/{id}`), `MapaRota` |
+| `app/.../data/remote/HubTempoReal`, `PushGestor`, `PedidosFirebaseService` | Tempo real SignalR com bilhete; push FCM opt-in |
 | `app/.../di/AppContainer` | Composição explícita de dependências e âmbito de aplicação |
 | `core/src/test` | Testes JVM da sessão, erros, repositórios e contrato HTTP simulado |
 | `app/src/test` | Testes JVM (Robolectric) do ViewModel, dos ecrãs, da navegação e do arranque |
 | `app/src/androidTest` | Formulário Compose e Android Keystore real, a executar em dispositivo |
 
-O módulo `core` permite testar a parte independente do Android sem SDK; `app` contém a plataforma, Keystore e UI. Mantém as responsabilidades do modelo, sem criar classes vazias para funcionalidades ainda não implementadas. SignalR, FCM, formatação de datas do domínio e ViewModels por futura área serão acrescentados nas respetivas funcionalidades. Não há chave FCM nem serviço de push fictício. `logout(tokenDispositivo)` já aceita o token opcional para a futura integração; a UI atual não regista dispositivos nem prova RF-F006-18.
+O módulo `core` permite testar a parte independente do Android sem SDK; `app` contém a plataforma, Keystore e UI. Não há chave FCM no repositório: a configuração do Firebase está em [`docs/I083-configuracao-push.md`](docs/I083-configuracao-push.md). O logout envia o token push deste telemóvel e o backend desativa-o (RF-F006-18).
 
 ## Contrato e sessão
 
@@ -114,13 +119,15 @@ O módulo `core` permite testar a parte independente do Android sem SDK; `app` c
 | Perfil público | `GET utilizadores/{id}` | Bearer → campos de P-10, sem email; 404 |
 | Logout | `POST autenticacao/logout` | Bearer; corpo opcional `{tokenDispositivo}` →204 |
 
-A base foi conciliada com o backend `develop` no commit `069764e07b12301bc88f1a79ad6fbfe7a54ff56e`. Algumas versões históricas do modelo usavam `/auth/` ou sessão com perfil embutido; o contrato vigente usa `/autenticacao/` e consulta separada.
+Os pedidos S08/S09 (`ComunidadeApi`) e a comparação de cada um com o backend da I112 estão no guia do código, §8,.
+
+O contrato vigente é o da I112 (branch `fix/i112-corrigir-melhorar-backend`, `0d5021e`): erros sempre `{ erro }`, listas paginadas, rotas com `geometria`, hub com bilhete.
 
 O cliente extrai `sub` e `exp` para gerir a sessão local, e confirma a identidade em `/autenticacao/me`. Essa leitura **não verifica a assinatura JWT**: a autorização e validade criptográfica são responsabilidades do backend. O prazo local é o menor entre `exp` e `expiresIn`. A senha não é persistida, registada ou guardada em estado restaurável da UI. Não se regista tráfego com headers/corpos. O backup Android está desativado para não transportar credenciais cifradas para outra instalação.
 
 Logout limpa localmente mesmo sem rede, mostrando que a revogação remota não foi confirmada; não afirma revogação se não recebeu resposta. Uma401 atrasada de um token antigo não elimina uma sessão nova. Alterar sessão recria o grafo de navegação, retirando destinos privados da pilha Voltar.
 
-Erros `{erro:"..."}`, ProblemDetails e formato histórico com campos são normalizados. A mensagem da API é mostrada nos 4xx e em 502, 503 e 504; os restantes 5xx ficam com texto genérico, para não exporem detalhes internos. Respostas sem corpo usam `ErrosApi.executarSemCorpo`. Timeouts HTTP: ligação15s, leitura30s, chamada40s. O limite10s do serviço de mapas pertence ao backend/futura funcionalidade de rotas; estes valores não substituem esse requisito.
+Os erros vêm sempre como `{ "erro": "…" }` (I112); `ErrosApi` lê só esse formato. A mensagem da API é mostrada nos 4xx e em 502, 503 e 504; os restantes 5xx ficam com texto genérico, para não exporem detalhes internos. Respostas sem corpo usam `ErrosApi.executarSemCorpo`. Timeouts HTTP: ligação15s, leitura30s, chamada40s. O limite10s do serviço de mapas pertence ao backend/futura funcionalidade de rotas; estes valores não substituem esse requisito.
 
 ## Verificação reproduzível
 
@@ -133,19 +140,19 @@ Sem Android SDK, só o núcleo JVM:
 Com SDK:
 
 ```bash
-./gradlew :core:check :app:ktlintCheck :app:verificarCoberturaApp :app:lintDebug :app:assembleDebug
+./gradlew :core:check :core:lint :app:ktlintCheck :app:verificarCoberturaApp :app:lintDebug :app:assembleDebug
 ./gradlew :app:connectedDebugAndroidTest
 ```
 
 A pipeline `.github/workflows/frontend-mobile-ci.yml` corre o primeiro comando em cada push que altere esta pasta.
 
-`core:check` inclui testes, ktlint e limiar JaCoCo de80% de linhas **do core**. Relatórios em `core/build/reports/tests/test/`, `core/build/reports/jacoco/test/html/` e `core/build/reports/ktlint/`. O plugin ktlint usa a versão de motor explicitada em cada módulo. Não há exclusões globais de fontes para aumentar cobertura. A exceção de nomenclatura aplica-se apenas a funções anotadas `@Composable`, cuja convenção Compose usa PascalCase; não desativa a regra para as restantes funções.
+`core:check` inclui testes, ktlint, Android lint (I094) e limiar JaCoCo de80% de linhas **do core**. Relatórios em `core/build/reports/tests/test/`, `core/build/reports/jacoco/test/html/`, `core/build/reports/ktlint/` e `core/build/reports/lint-results.html`. O plugin ktlint usa a versão de motor explicitada em cada módulo. Não há exclusões globais de fontes para aumentar cobertura. A exceção de nomenclatura aplica-se apenas a funções anotadas `@Composable`, cuja convenção Compose usa PascalCase; não desativa a regra para as restantes funções.
 
 `:app:verificarCoberturaApp` aplica o mesmo limiar de 80% ao módulo `app`, excluindo apenas `R` e `BuildConfig`; relatório em `app/build/reports/jacoco/jacocoApp/html`. O estado de cada verificação está em `VALIDACAO.md`. Não se cria baseline para ocultar avisos. O ficheiro `.editorconfig` aplica o estilo Android Studio e as regras do ktlint; a análise Android Lint trata avisos como erros.
 
 ## Ligação à I091 e fontes
 
-A especificação de sistema está em [`docs/frontend-mobile/testes-de-sistema`](../docs/frontend-mobile/testes-de-sistema/m4-especificacao-testes-sistema-frontend-mobile-v01.md). Os cenários cobrem o produto M4 previsto; os testes da base não constituem resultados de execução da I091.
+A especificação de sistema está em [`docs/frontend-mobile/testes-de-sistema`](../docs/frontend-mobile/testes-de-sistema/m4-especificacao-testes-sistema-frontend-mobile-v03.md). Os cenários cobrem o produto M4 previsto; os testes da base não constituem resultados de execução da I091.
 
 Fontes de definição: backlog do projeto v08 (I077); Sprint07 v01; modelo de classes frontend mobile v04; especificação de requisitos M3 ficheiro v02/versão interna v05; contrato backend no commit acima; regulamento de grupo M3 v02 (§11.3–11.5).
 

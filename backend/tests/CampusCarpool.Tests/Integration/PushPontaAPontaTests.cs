@@ -17,7 +17,7 @@ using Xunit;
 namespace CampusCarpool.Tests.Integration;
 
 /// <summary>
-/// O push sai de ponta a ponta (RF-F006-11, P-24; BE-01, R-B08, R-B09, I112): pedido HTTP → notificação → fila real
+/// O push sai de ponta a ponta (RF-F006-11, P-24; I112): pedido HTTP → notificação → fila real
 /// → <see cref="TrabalhadorNotificacoesPush"/> real → <see cref="ServicoPush"/> real → pedido ao FCM.
 /// </summary>
 /// <remarks>
@@ -100,7 +100,7 @@ public sealed class PushPontaAPontaTests
         var viagemId = await AplicacaoReal.CriarViagemAsync(clienteCondutor);
         await AplicacaoReal.PedirParticipacaoAsync(clientePassageiro, viagemId);
 
-        // Espera pelo envio com o limite generoso dos testes (R1): 5 s não chegavam com a suite toda em SQL Server.
+        // Espera pelo envio com o limite generoso dos testes: 5 s não chegavam com a suite toda em SQL Server.
         // O tempo de entrega de P-24 (30 s) não se mede aqui, porque depende da carga da máquina de testes.
         await fcm.PrimeiroEnvio.Task.WaitAsync(AplicacaoReal.EsperaMaxima);
 
@@ -114,7 +114,7 @@ public sealed class PushPontaAPontaTests
         JsonElement dados = mensagem.GetProperty("data");
         Assert.Equal("PedidoRecebido", dados.GetProperty("tipo").GetString());
 
-        // BE-17: o push diz a que viagem e a que notificação se refere, como texto.
+        // O push diz a que viagem e a que notificação se refere, como texto.
         Assert.Equal(viagemId.ToString("D"), dados.GetProperty("viagemId").GetString());
         Guid notificacaoId = Guid.Parse(dados.GetProperty("notificacaoId").GetString()!);
         Assert.True(app.NaBaseDeDados(db => db.Notificacoes.Any(n => n.Id == notificacaoId && n.UtilizadorId == condutor.Id)));
@@ -184,7 +184,7 @@ public sealed class PushPontaAPontaTests
         new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), titulo, "Texto", "PedidoRecebido");
 
     [Fact]
-    /// <summary>BE-28: com a fila cheia e o trabalhador parado, enfileirar não espera; a notificação a mais é descartada.</summary>
+    /// <summary>Com a fila cheia e o trabalhador parado, enfileirar não espera; a notificação a mais é descartada.</summary>
     public async Task I112_53_FilaCheia_NaoPrendeQuemEnfileira()
     {
         var fila = new FilaNotificacoesPush(NullLogger<FilaNotificacoesPush>.Instance, capacidade: 1);

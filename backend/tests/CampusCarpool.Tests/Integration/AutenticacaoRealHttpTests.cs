@@ -113,7 +113,7 @@ public sealed class AutenticacaoRealHttpTests : IDisposable
     /// (DEF-BE-055: antes era o próprio token).
     /// </summary>
     [Fact]
-    public async Task I110_78_Hub_AceitaTokenNaQueryString()
+    public async Task I110_78_Hub_AceitaBilheteNaQueryString()
     {
         Assert.Equal(HttpStatusCode.OK, await NegociarComHubAsync(_app.TokenDe(_utilizador)));
     }
@@ -203,7 +203,7 @@ public sealed class AutenticacaoRealHttpTests : IDisposable
     }
 
     /// <summary>
-    /// Abre a ligação e só volta quando o servidor acabou de a registar (R1).
+    /// Abre a ligação e só volta quando o servidor acabou de a registar.
     /// </summary>
     /// <remarks>
     /// O <c>StartAsync</c> volta logo que o servidor responde ao handshake, mas o servidor só depois associa a ligação
@@ -220,7 +220,7 @@ public sealed class AutenticacaoRealHttpTests : IDisposable
     }
 
     /// <summary>
-    /// BE-18, DEF-BE-056, RNF-SEG-03: o fim de sessão fecha logo a ligação ao hub aberta com o mesmo token, e um
+    /// DEF-BE-056, RNF-SEG-03: o fim de sessão fecha logo a ligação ao hub aberta com o mesmo token, e um
     /// pedido seguinte já não chega a essa ligação.
     /// </summary>
     [Fact]

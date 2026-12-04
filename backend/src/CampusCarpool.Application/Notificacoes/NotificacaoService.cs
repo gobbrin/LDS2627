@@ -69,17 +69,9 @@ public sealed class NotificacaoService(
     /// <inheritdoc />
     public void RegistarAviso(Guid viagemId, IEnumerable<Guid> passageiros, string texto)
     {
+        // Uma notificação por passageiro aceite, com o texto do aviso (RF-F006-05); sem push (RC26-C1: usa Registar).
         foreach (var passageiro in passageiros.Distinct())
-        {
-            repositorioNotificacoes.Adicionar(new Notificacao
-            {
-                UtilizadorId = passageiro,
-                ViagemId = viagemId,
-                Tipo = TipoNotificacao.Aviso,
-                Titulo = Titulo(TipoNotificacao.Aviso),
-                Conteudo = texto
-            });
-        }
+            Registar(passageiro, TipoNotificacao.Aviso, texto, viagemId);
     }
 
     /// <inheritdoc />
@@ -90,7 +82,7 @@ public sealed class NotificacaoService(
         if (!notificacao.OriginaPush())
             return;
 
-        // BE-17: o push leva o id da notificação e da viagem, para a aplicação abrir o ecrã certo.
+        // O push leva o id da notificação e da viagem, para a aplicação abrir o ecrã certo.
         var pendente = new NotificacaoPushPendente(
             notificacao.Id,
             notificacao.UtilizadorId,
@@ -105,7 +97,7 @@ public sealed class NotificacaoService(
     /// <inheritdoc />
     public async Task<PaginaNotificacoes> ListarAsync(Guid utilizadorId, int pagina, int tamanhoPagina, CancellationToken ct)
     {
-        // A página e o tamanho chegam já validados pelo controller (Paginacao.Validar, BE-41).
+        // A página e o tamanho chegam já validados pelo controller (Paginacao.Validar, I112).
         var itens = await repositorioNotificacoes.ListarAsync(utilizadorId, pagina, tamanhoPagina, ct);
         var total = await repositorioNotificacoes.ContarAsync(utilizadorId, ct);
         var naoLidas = await repositorioNotificacoes.ContarNaoLidasAsync(utilizadorId, ct);

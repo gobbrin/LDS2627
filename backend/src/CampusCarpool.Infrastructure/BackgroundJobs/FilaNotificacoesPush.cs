@@ -7,7 +7,7 @@ namespace CampusCarpool.Infrastructure.BackgroundJobs;
 /// <summary>Fila em memória (<see cref="Channel{T}"/>) de notificações push à espera de envio.</summary>
 /// <remarks>
 /// Registada como Singleton. Até <see cref="Capacidade"/> elementos. Com a fila cheia, a notificação nova é descartada
-/// e fica um aviso no log (BE-28): o pedido HTTP que a criou nunca fica à espera e a notificação continua gravada na
+/// e fica um aviso no log (I112): o pedido HTTP que a criou nunca fica à espera e a notificação continua gravada na
 /// caixa de notificações. Os elementos perdem-se se o processo reiniciar (AP-07, aceite no MVP pela decisão G17).
 /// Um só leitor: o <see cref="TrabalhadorNotificacoesPush"/>.
 /// </remarks>

@@ -41,7 +41,7 @@ class ApiIntegrationTest {
     }
 
     @Test fun loginPublicoEPerfilPrivadoUsamContratoReal() = runBlocking {
-        val api = ApiFactory.criar(server.url("/api/v1/"), sessao)
+        val api = apiDeTeste(server.url("/api/v1/"), sessao)
         server.enqueue(
             MockResponse().setBody("{\"accessToken\":\"${token()}\",\"expiresIn\":3600}")
         )
@@ -55,7 +55,11 @@ class ApiIntegrationTest {
         val login = server.takeRequest()
         assertEquals("/api/v1/autenticacao/login", login.path)
         assertNull(login.getHeader("Authorization"))
-        assertTrue(login.body.readUtf8().contains("\"email\":\"ana@exemplo.test\""))
+        // RC21-19: o corpo exato; um campo a mais dá 400 no backend (contrato 23 §2).
+        assertEquals(
+            "{\"email\":\"ana@exemplo.test\",\"password\":\"Segredo123\"}",
+            login.body.readUtf8()
+        )
         assertEquals("Bearer ${token()}", server.takeRequest().getHeader("Authorization"))
         server.enqueue(
             MockResponse().setBody(
@@ -68,14 +72,14 @@ class ApiIntegrationTest {
 
     @Test fun resposta401LimpaSessaoEnviada() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(401).setBody("{\"erro\":\"Token revogado\"}"))
-        val r = PerfilRepository(ApiFactory.criar(server.url("/api/v1/"), sessao)).obterProprio()
+        val r = PerfilRepository(apiDeTeste(server.url("/api/v1/"), sessao)).obterProprio()
         assertEquals(401, (r as Resultado.Falha).status)
         assertNull(sessao.obterToken())
     }
 
     @Test fun erro403MantemSessao() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(403).setBody("{\"erro\":\"Sem acesso\"}"))
-        val r = PerfilRepository(ApiFactory.criar(server.url("/api/v1/"), sessao)).obterProprio()
+        val r = PerfilRepository(apiDeTeste(server.url("/api/v1/"), sessao)).obterProprio()
         assertEquals(403, (r as Resultado.Falha).status)
         assertEquals(token(), sessao.obterToken())
     }
@@ -84,11 +88,14 @@ class ApiIntegrationTest {
         server.enqueue(MockResponse().setResponseCode(204))
         assertTrue(
             AutenticacaoRepository(
-                ApiFactory.criar(server.url("/api/v1/"), sessao),
+                apiDeTeste(server.url("/api/v1/"), sessao),
                 sessao
             ).logout() is Resultado.Sucesso
         )
-        assertEquals("/api/v1/autenticacao/logout", server.takeRequest().path)
+        val logout = server.takeRequest()
+        assertEquals("/api/v1/autenticacao/logout", logout.path)
+        // RC21-19: sem token push, o corpo é `{}` (o backend aceita-o, I112_134).
+        assertEquals("{}", logout.body.readUtf8())
         assertNull(sessao.obterToken())
     }
 
@@ -98,10 +105,18 @@ class ApiIntegrationTest {
         )
         assertTrue(
             PerfilRepository(
-                ApiFactory.criar(server.url("/api/v1/"), sessao)
+                apiDeTeste(server.url("/api/v1/"), sessao)
             ).obterProprio() is Resultado.Falha
         )
         assertEquals(1, server.requestCount)
+    }
+
+    @Test fun clienteUnicoNaoSegueRedirecoesETemOsDoisIntercetores() {
+        // O mesmo cliente serve o ApiService e a ComunidadeApi.
+        val cliente = ApiFactory.cliente(server.url("/api/v1/"), sessao)
+        assertTrue(!cliente.followRedirects && !cliente.followSslRedirects)
+        assertTrue(cliente.interceptors.any { it is AuthInterceptor })
+        assertTrue(cliente.interceptors.any { it is ErroInterceptor })
     }
 
     @Test fun naoEnviaTokenForaDaBase() {
@@ -128,7 +143,7 @@ class ApiIntegrationTest {
     @Test fun semSessaoNaoAcrescentaBearer() = runBlocking {
         sessao.terminar()
         server.enqueue(MockResponse().setResponseCode(401))
-        PerfilRepository(ApiFactory.criar(server.url("/api/v1/"), sessao)).obterProprio()
+        PerfilRepository(apiDeTeste(server.url("/api/v1/"), sessao)).obterProprio()
         assertNull(server.takeRequest().getHeader("Authorization"))
     }
 }

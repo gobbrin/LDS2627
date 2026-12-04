@@ -4,7 +4,7 @@ namespace CampusCarpool.Tests;
 
 /// <summary>
 /// Fila de emails para os testes: envia logo, pelo <see cref="IServicoEmail"/> indicado, em vez de esperar pelo
-/// trabalhador em segundo plano. Uma falha do envio é engolida, como no <c>TrabalhadorEmails</c> real (BE-12).
+/// trabalhador em segundo plano. Uma falha do envio é engolida, como no <c>TrabalhadorEmails</c> real (I112).
 /// </summary>
 /// <remarks>Assim os testes leem o token enviado logo a seguir ao registo, sem esperas.</remarks>
 public sealed class FilaEmailsDireta(IServicoEmail email) : IFilaEmails

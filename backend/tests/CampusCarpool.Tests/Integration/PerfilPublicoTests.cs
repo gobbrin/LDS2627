@@ -137,7 +137,7 @@ public sealed class PerfilPublicoTests : IDisposable
         RespostasDeErro.AssertErro(await ConsultarAsync(quem.Id, Guid.NewGuid()), 404, "Utilizador não encontrado.");
     }
 
-    /// <summary>BE-14: uma conta por confirmar não tem perfil público (404, como as suas avaliações).</summary>
+    /// <summary>Uma conta por confirmar não tem perfil público (404, como as suas avaliações).</summary>
     [Fact]
     public async Task BE14_PerfilPublicoContaPorConfirmar_Devolve404()
     {

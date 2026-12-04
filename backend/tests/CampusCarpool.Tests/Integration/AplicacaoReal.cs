@@ -68,7 +68,7 @@ public sealed class RegistadorDeLogs(ConcurrentQueue<string> destino) : ILoggerP
 /// (<see cref="FilaNotificacoesPushFalsa"/>). Cada pedido usa a sua ligação à mesma BD, porque o hub e os pedidos correm
 /// em paralelo. Corre como <c>Production</c>, sem User Secrets nem OpenAPI. Os limites de pedidos estão ativos: um teste
 /// que faça muitos pedidos por minuto recebe 429, por isso cada teste tem a sua instância. Os testes do limite enviam os
-/// pedidos em simultâneo: em série, com a máquina carregada, podiam passar de um minuto e cair em duas janelas (R1).
+/// pedidos em simultâneo: em série, com a máquina carregada, podiam passar de um minuto e cair em duas janelas.
 /// </remarks>
 public sealed class AplicacaoReal(Action<IServiceCollection>? substituicoes = null) : WebApplicationFactory<Program>
 {
@@ -80,7 +80,7 @@ public sealed class AplicacaoReal(Action<IServiceCollection>? substituicoes = nu
     /// <summary>
     /// Tempo máximo à espera de algo que acontece em segundo plano (evento do hub, push, email). É generoso de propósito:
     /// num teste que passa, a espera acaba logo que a condição se cumpre; o limite só se atinge quando o teste falha.
-    /// Com 5 s, a suite completa em SQL Server, com a máquina carregada, falhava sem haver erro (R1).
+    /// Com 5 s, a suite completa em SQL Server, com a máquina carregada, falhava sem haver erro.
     /// </summary>
     public static readonly TimeSpan EsperaMaxima = TimeSpan.FromSeconds(60);
 

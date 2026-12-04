@@ -1,20 +1,33 @@
 package pt.ipca.g15.campuscarpool.ui
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -40,16 +53,26 @@ import pt.ipca.g15.campuscarpool.ui.autenticacao.LoginViewModel
 import pt.ipca.g15.campuscarpool.ui.autenticacao.ReenvioScreen
 import pt.ipca.g15.campuscarpool.ui.autenticacao.RegistoScreen
 import pt.ipca.g15.campuscarpool.ui.autenticacao.RegistoViewModel
+import pt.ipca.g15.campuscarpool.ui.comunidade.AvaliacaoPerfilVm
+import pt.ipca.g15.campuscarpool.ui.comunidade.ComunidadeScreen
+import pt.ipca.g15.campuscarpool.ui.comunidade.ConversaScreen
+import pt.ipca.g15.campuscarpool.ui.comunidade.DetalheViagemScreen
+import pt.ipca.g15.campuscarpool.ui.comunidade.LigacaoTempoReal
+import pt.ipca.g15.campuscarpool.ui.comunidade.PedirPushAoEntrar
+import pt.ipca.g15.campuscarpool.ui.comunidade.SEPARADORES_COMUNIDADE
+import pt.ipca.g15.campuscarpool.ui.comunidade.obterVm
+import pt.ipca.g15.campuscarpool.ui.comunidade.utilizadorAtual
 import pt.ipca.g15.campuscarpool.ui.inicio.InicioScreen
 import pt.ipca.g15.campuscarpool.ui.perfil.EditarPerfilScreen
 import pt.ipca.g15.campuscarpool.ui.perfil.PerfilPublicoScreen
 import pt.ipca.g15.campuscarpool.ui.perfil.PerfilScreen
 import pt.ipca.g15.campuscarpool.ui.perfil.PerfilViewModel
 import pt.ipca.g15.campuscarpool.ui.viagens.CriarViagemScreen
+import pt.ipca.g15.campuscarpool.ui.viagens.CriarViagemViewModel
 import pt.ipca.g15.campuscarpool.ui.viagens.GerirViagemScreen
+import pt.ipca.g15.campuscarpool.ui.viagens.GerirViagemViewModel
 import pt.ipca.g15.campuscarpool.ui.viagens.MinhasViagensScreen
 import pt.ipca.g15.campuscarpool.ui.viagens.MinhasViagensViewModel
-import pt.ipca.g15.campuscarpool.ui.viagens.ViagemFormViewModel
 
 private const val INICIO = "inicio"
 private const val ENTRADA = "login"
@@ -61,15 +84,84 @@ private const val EDITAR_PERFIL = "perfil/editar"
 private const val UTILIZADOR = "utilizador"
 private const val VIAGENS = "viagens"
 private const val NOVA_VIAGEM = "viagens/nova"
+private const val COMUNIDADE = "comunidade"
+private const val VIAGEM = "viagem"
+private const val CONVERSA = "conversa"
 
+private enum class Area(
+    val rota: String,
+    val rotulo: String,
+    val icone: Int,
+    val separador: String? = null
+) {
+    Inicio(INICIO, "Início", R.drawable.nav_inicio),
+    Pesquisa(COMUNIDADE, "Pesquisa", R.drawable.nav_pesquisa, "Pesquisa"),
+    Viagens(VIAGENS, "Viagens", R.drawable.nav_viagens),
+    Mensagens(COMUNIDADE, "Mensagens", R.drawable.nav_mensagens, "Mensagens"),
+    Perfil(PERFIL, "Perfil", R.drawable.nav_perfil)
+}
+
+@Composable
+private fun BarraPrincipal(rota: String?, separador: String, mudar: (Area) -> Unit) {
+    NavigationBar {
+        for (area in Area.entries) {
+            val selecionada = when {
+                rota == COMUNIDADE -> area.rota == COMUNIDADE && area.separador == separador
+                rota?.startsWith("$CONVERSA/") == true -> area == Area.Mensagens
+                rota?.startsWith("$VIAGENS/") == true -> area == Area.Viagens
+                rota == EDITAR_PERFIL -> area == Area.Perfil
+                else -> area.rota == rota
+            }
+            // Os separadores da comunidade e os títulos podem ter o mesmo texto. O item tem um
+            // nome acessível próprio e um identificador estável, mesmo quando o rótulo coincide.
+            val etiquetaDoEcra = rota == INICIO && area == Area.Perfil
+            val descricao = "Navegar para ${area.rotulo}"
+            NavigationBarItem(
+                modifier = Modifier.testTag(
+                    "nav-" + (area.separador?.let { "$COMUNIDADE/$it" } ?: area.rota)
+                ),
+                selected = selecionada,
+                onClick = { mudar(area) },
+                icon = {
+                    Icon(
+                        painterResource(area.icone),
+                        contentDescription = if (etiquetaDoEcra) null else descricao
+                    )
+                },
+                label = {
+                    Text(
+                        area.rotulo,
+                        if (etiquetaDoEcra) {
+                            Modifier
+                        } else {
+                            Modifier.clearAndSetSemantics {
+                            }
+                        }
+                    )
+                }
+            )
+        }
+    }
+}
+
+// Abre o reenvio com o email pré-preenchido, quando fornecido, codificando-o para o endereço da rota (RF-F001-21).
 private fun NavController.abrirReenvio(email: String = "") =
     navigate("$REENVIO?email=${Uri.encode(email)}")
 
+/** Abre a conversa 1 para 1 com `id`; o nome vai codificado no endereço (pode ter espaços). */
+private fun NavController.abrirConversa(id: String, nome: String) =
+    navigate("$CONVERSA/$id?nome=${Uri.encode(nome)}")
+
+// Abre a entrada logo por cima do início (retira da pilha os ecrãs intermédios) sem a duplicar no topo.
 private fun NavController.abrirEntrada() = navigate(ENTRADA) {
     popUpTo(INICIO)
     launchSingleTop = true
 }
 
+/**
+ * Navegação da aplicação. Mudar de sessão recria o grafo (os destinos privados saem da pilha);
+ * sem sessão só há destinos de visitante. Trata também as ligações externas pendentes.
+ */
 @Composable fun AppNavigation(
     login: LoginViewModel,
     online: StateFlow<Boolean>,
@@ -82,57 +174,72 @@ private fun NavController.abrirEntrada() = navigate(ENTRADA) {
     // Mudar de sessão recria o grafo, eliminando destinos privados da pilha de Voltar.
     key(sessao?.accessToken) {
         val nav = rememberNavController()
-        if (sessao != null) pt.ipca.g15.campuscarpool.ui.comunidade.LigacaoTempoReal()
+        if (sessao != null) LigacaoTempoReal()
+        // Ao iniciar sessão, pede a autorização de notificações (RC26-D2).
+        if (sessao != null) PedirPushAoEntrar()
         val destino by nav.currentBackStackEntryAsState()
-        Scaffold { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                if (!comRede) {
-                    Surface {
-                        Text(
-                            stringResource(R.string.sem_rede),
-                            Modifier.fillMaxWidth().padding(12.dp).semantics {
-                                liveRegion =
-                                    LiveRegionMode.Polite
-                            }
-                        )
+        val separador = rememberSaveable { mutableStateOf(SEPARADORES_COMUNIDADE.first()) }
+        fun abrirArea(rota: String, pagina: String? = null) {
+            if (pagina != null) separador.value = pagina
+            if (nav.currentDestination?.route == rota) return
+            nav.navigate(rota) {
+                popUpTo(INICIO) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                if (sessao != null) {
+                    BarraPrincipal(destino?.destination?.route, separador.value) {
+                        abrirArea(it.rota, it.separador)
                     }
                 }
-                estado.aviso?.let { mensagem ->
-                    Surface {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(
-                                mensagem,
-                                Modifier.semantics {
-                                    liveRegion =
-                                        LiveRegionMode.Assertive
-                                }
+            }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                AvisosDoTopo(comRede, estado.aviso, login::limparAviso)
+                if (sessao != null) {
+                    Row(Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { abrirArea(COMUNIDADE, "Pesquisa") }) {
+                            Text("Pesquisar e participar")
+                        }
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = { abrirArea(COMUNIDADE, "Notificações") }) {
+                            Icon(
+                                painterResource(R.drawable.nav_notificacoes),
+                                contentDescription = "Abrir notificações"
                             )
-                            TextButton(onClick = login::limparAviso) {
-                                Text(stringResource(R.string.fechar))
-                            }
                         }
                     }
-                }
-                if (sessao !=
-                    null
-                ) {
-                    TextButton(onClick = {
-                        nav.navigate("comunidade")
-                    }) { Text("Pesquisar e participar") }
                 }
                 NavHost(
                     navController = nav,
                     startDestination = INICIO,
                     modifier = Modifier.weight(1f)
                 ) {
-                    composable("comunidade") {
-                        if (sessao !=
+                    composable(INICIO) {
+                        val perfilVm = if (sessao !=
                             null
                         ) {
-                            pt.ipca.g15.campuscarpool.ui.comunidade.ComunidadeScreen()
+                            viewModel<PerfilViewModel>(factory = fabrica)
+                        } else {
+                            null
                         }
-                    }
-                    composable(INICIO) {
+                        val viagensVm = if (sessao !=
+                            null
+                        ) {
+                            viewModel<MinhasViagensViewModel>(factory = fabrica)
+                        } else {
+                            null
+                        }
+                        val perfilInicio = perfilVm?.estado?.collectAsStateWithLifecycle()?.value
+                        val viagensInicio = viagensVm?.estado?.collectAsStateWithLifecycle()?.value
+                        LaunchedEffect(sessao?.utilizadorId) {
+                            perfilVm?.carregarProprio()
+                            viagensVm?.carregar()
+                        }
                         InicioScreen(
                             sessao != null,
                             { nav.navigate(ENTRADA) },
@@ -140,7 +247,14 @@ private fun NavController.abrirEntrada() = navigate(ENTRADA) {
                             { nav.navigate(PERFIL) },
                             { nav.navigate(VIAGENS) },
                             login::terminarSessao,
-                            estado.ocupado
+                            estado.ocupado,
+                            pesquisar = { abrirArea(COMUNIDADE, "Pesquisa") },
+                            criarViagem = { nav.navigate(NOVA_VIAGEM) },
+                            nome = perfilInicio?.perfil?.nome,
+                            proximas = viagensInicio?.viagens.orEmpty().take(2),
+                            resumoDisponivel =
+                            viagensInicio?.let { it.carregada && it.erro == null } == true,
+                            mostrarAtalhoPerfil = false
                         )
                     }
                     rotaConfirmacao(nav, fabrica, sessao != null)
@@ -149,22 +263,19 @@ private fun NavController.abrirEntrada() = navigate(ENTRADA) {
                     } else {
                         rotasDePerfil(nav, fabrica, login)
                         rotasDeViagens(nav, fabrica, login)
+                        rotasDeComunidade(nav, separador)
                     }
                 }
                 // Dentro da mesma composição do NavHost: o grafo já existe quando isto corre.
                 LaunchedEffect(ligacao, sessao != null) {
-                    when (val pedida = ligacao) {
-                        is LigacaoApp.Confirmar -> {
-                            login.consumirLigacao()
-                            nav.navigate("$CONFIRMAR?token=${Uri.encode(pedida.token)}")
-                        }
-                        is LigacaoApp.Perfil -> if (sessao != null) {
-                            login.consumirLigacao()
-                            nav.navigate("$UTILIZADOR/${pedida.id}")
-                        } else {
-                            nav.abrirEntrada()
-                        }
-                        null -> Unit
+                    val pedida = ligacao ?: return@LaunchedEffect
+                    val rota = destinoDaLigacao(pedida, sessao != null)
+                    if (rota == null) {
+                        // Precisa de sessão: fica pendente e abre-se depois de entrar.
+                        nav.abrirEntrada()
+                    } else {
+                        login.consumirLigacao()
+                        nav.navigate(rota)
                     }
                 }
                 LaunchedEffect(estado.irParaEntrada, sessao) {
@@ -181,6 +292,46 @@ private fun NavController.abrirEntrada() = navigate(ENTRADA) {
     }
 }
 
+/**
+ * Rota do destino pedido por uma ligação externa (email, push), ou null se o destino precisar de
+ * sessão e não houver. A confirmação da conta funciona com e sem sessão.
+ */
+internal fun destinoDaLigacao(ligacao: LigacaoApp, autenticado: Boolean): String? = when (ligacao) {
+    is LigacaoApp.Confirmar -> "$CONFIRMAR?token=${Uri.encode(ligacao.token)}"
+    is LigacaoApp.Perfil -> if (autenticado) "$UTILIZADOR/${ligacao.id}" else null
+    // Um id que não é GUID não tem destino: fica sem navegação.
+    is LigacaoApp.Viagem ->
+        if (autenticado && LigacaoApp.eGuid(ligacao.id)) "$VIAGEM/${ligacao.id}" else null
+}
+
+/**
+ * Avisos no topo de todos os ecrãs: «Sem ligação» (anunciado sem interromper pelos leitores de ecrã) e o
+ * aviso geral da sessão (lido logo), com o botão para o fechar.
+ */
+@Composable
+private fun AvisosDoTopo(comRede: Boolean, aviso: String?, fechar: () -> Unit) {
+    if (!comRede) {
+        Surface {
+            Text(
+                stringResource(R.string.sem_rede),
+                Modifier.fillMaxWidth().padding(12.dp).semantics {
+                    liveRegion = LiveRegionMode.Polite
+                }
+            )
+        }
+    }
+    if (aviso != null) {
+        Surface {
+            Column(Modifier.padding(12.dp)) {
+                Text(aviso, Modifier.semantics { liveRegion = LiveRegionMode.Assertive })
+                TextButton(onClick = fechar) { Text(stringResource(R.string.fechar)) }
+            }
+        }
+    }
+}
+
+// Acrescenta ao grafo o destino de confirmação da conta, disponível com ou sem
+// sessão, e entrega ao ViewModel o token recebido na rota (RF-F001-07 e RF-F001-08).
 private fun NavGraphBuilder.rotaConfirmacao(
     nav: NavHostController,
     fabrica: ViewModelProvider.Factory,
@@ -218,6 +369,7 @@ private fun NavGraphBuilder.rotaConfirmacao(
     }
 }
 
+// Liga os destinos públicos de entrada, registo e reenvio aos respetivos estados e ações.
 private fun NavGraphBuilder.rotasDeVisitante(
     nav: NavHostController,
     fabrica: ViewModelProvider.Factory,
@@ -268,6 +420,8 @@ private fun NavGraphBuilder.rotasDeVisitante(
     }
 }
 
+// Regista os destinos de consulta e edição do perfil próprio e de
+// consulta do perfil público (RF-F001-14, RF-F001-19 e RF-F001-20).
 private fun NavGraphBuilder.rotasDePerfil(
     nav: NavHostController,
     fabrica: ViewModelProvider.Factory,
@@ -301,7 +455,11 @@ private fun NavGraphBuilder.rotasDePerfil(
         EditarPerfilScreen(
             estado,
             vm::carregarProprio,
-            vm::guardar,
+            // Cada ação nova apaga o aviso da anterior (ver `rotasDeViagens`).
+            { nome, curso, instituicao ->
+                login.limparAviso()
+                vm.guardar(nome, curso, instituicao)
+            },
             vm::adicionarLigacao,
             vm::removerLigacao,
             { nav.popBackStack() }
@@ -315,10 +473,22 @@ private fun NavGraphBuilder.rotasDePerfil(
         val estado by vm.publico.collectAsStateWithLifecycle()
         val id = entrada.arguments?.getString("id").orEmpty()
         LaunchedEffect(id) { vm.carregarPublico(id) }
-        PerfilPublicoScreen(estado, { vm.carregarPublico(id) }, { nav.popBackStack() })
+        // F007 (RC27-D1): a avaliação dada a esta pessoa, no perfil dela.
+        val avaliacao = obterVm(id) { AvaliacaoPerfilVm(it.comunidadeApi, it.utilizadorAtual()) }
+        // F005 (RC25-01): «Enviar mensagem» no perfil de outra pessoa; no próprio não há
+        // (`eProprio` compara com o utilizador da sessão, que o ViewModel da avaliação conhece).
+        val enviarMensagem = if (avaliacao.eProprio(id)) null else nav::abrirConversa
+        PerfilPublicoScreen(
+            estado,
+            { vm.carregarPublico(id) },
+            { nav.popBackStack() },
+            avaliacao,
+            enviarMensagem
+        )
     }
 }
 
+// Liga os destinos de lista, criação e gestão de viagens aos ViewModels e às ações de navegação do condutor.
 private fun NavGraphBuilder.rotasDeViagens(
     nav: NavHostController,
     fabrica: ViewModelProvider.Factory,
@@ -338,7 +508,7 @@ private fun NavGraphBuilder.rotasDeViagens(
         )
     }
     composable(NOVA_VIAGEM) {
-        val vm = viewModel<ViagemFormViewModel>(factory = fabrica)
+        val vm = viewModel<CriarViagemViewModel>(factory = fabrica)
         val estado by vm.estado.collectAsStateWithLifecycle()
         LaunchedEffect(estado.aviso) {
             estado.aviso?.let {
@@ -352,13 +522,19 @@ private fun NavGraphBuilder.rotasDeViagens(
                 nav.popBackStack()
             }
         }
-        CriarViagemScreen(estado, vm::criar) { nav.popBackStack() }
+        CriarViagemScreen(
+            estado,
+            {
+                login.limparAviso()
+                vm.criar(it)
+            }
+        ) { nav.popBackStack() }
     }
     composable(
         "$VIAGENS/{id}/editar",
         arguments = listOf(navArgument("id") { type = NavType.StringType })
     ) { entrada ->
-        val vm = viewModel<ViagemFormViewModel>(factory = fabrica)
+        val vm = viewModel<GerirViagemViewModel>(factory = fabrica)
         val estado by vm.estado.collectAsStateWithLifecycle()
         val id = entrada.arguments?.getString("id").orEmpty()
         LaunchedEffect(id) { vm.abrir(id) }
@@ -371,8 +547,69 @@ private fun NavGraphBuilder.rotasDeViagens(
         GerirViagemScreen(
             estado,
             { vm.carregar(id) },
-            { vm.alterar(id, it) },
-            { vm.indisponibilizar(id) },
+            // Uma ação nova apaga o aviso de sucesso da anterior: se esta falhar, o topo não
+            // pode continuar a dizer, por exemplo, «Viagem atualizada.».
+            {
+                login.limparAviso()
+                vm.alterar(id, it)
+            },
+            {
+                login.limparAviso()
+                vm.indisponibilizar(id)
+            },
+            { nav.popBackStack() },
+            { vm.simular(id, it) },
+            vm::limparSimulacao,
+            {
+                login.limparAviso()
+                vm.concluir(id)
+            },
+            { nav.navigate("$VIAGEM/$id") }
+        )
+    }
+}
+
+/**
+ * Destinos S08 (só com sessão): a comunidade com os separadores, o detalhe de uma viagem
+ * (`viagem/{id}`, aberto da pesquisa, das notificações ou do toque num push) e a conversa com
+ * um utilizador (`conversa/{id}?nome=`).
+ */
+private fun NavGraphBuilder.rotasDeComunidade(
+    nav: NavHostController,
+    separador: MutableState<String>
+) {
+    composable(COMUNIDADE) {
+        ComunidadeScreen(
+            { nav.navigate("$VIAGEM/$it") },
+            nav::abrirConversa,
+            { nav.navigate("$UTILIZADOR/$it") },
+            separador
+        )
+    }
+    composable(
+        "$VIAGEM/{id}",
+        arguments = listOf(navArgument("id") { type = NavType.StringType })
+    ) { entrada ->
+        DetalheViagemScreen(
+            entrada.arguments?.getString("id").orEmpty(),
+            { nav.popBackStack() },
+            nav::abrirConversa,
+            { nav.navigate("$UTILIZADOR/$it") }
+        )
+    }
+    composable(
+        "$CONVERSA/{id}?nome={nome}",
+        arguments = listOf(
+            navArgument("id") { type = NavType.StringType },
+            navArgument("nome") {
+                type = NavType.StringType
+                defaultValue = ""
+            }
+        )
+    ) { entrada ->
+        ConversaScreen(
+            entrada.arguments?.getString("id").orEmpty(),
+            entrada.arguments?.getString("nome").orEmpty(),
             { nav.popBackStack() }
         )
     }

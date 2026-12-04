@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, Injector, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -6,15 +6,16 @@ import { finalize } from 'rxjs';
 import { ErroApi } from '../../core/erro-api';
 import { NotificacaoUiService } from '../../core/notificacao-ui.service';
 import { ErroFormularioComponent } from '../../shared/erro-formulario.component';
+import { focarDepoisDeDesenhar, focarPrimeiroInvalido } from '../../shared/focar';
 import { igualA, palavraPasseForte } from '../../shared/validadores';
 import { AutenticacaoApiService } from './autenticacao-api.service';
 
 type Campo = 'nome' | 'email' | 'password' | 'confirmacao';
 
+/** Conta criada (202): email usado e mensagem da API, mostrados no lugar do formulário. */
 interface ContaCriada {
   email: string;
   mensagem: string;
-  envioFalhou: boolean;
 }
 
 const REGRA_PASSWORD = 'Usa pelo menos 8 caracteres, com uma letra e um dígito.';
@@ -40,22 +41,21 @@ const MENSAGENS: Record<Campo, Record<string, string>> = {
   },
 };
 
+// Recolhe os dados do registo e orienta o utilizador para a confirmação por email (RF-F001-02 e RF-F001-06).
 @Component({
   selector: 'app-registo-page',
   imports: [ReactiveFormsModule, RouterLink, ErroFormularioComponent],
   template: `<section class="auth-card">
     @if (contaCriada(); as conta) {
       <p class="eyebrow">CONTA CRIADA</p>
-      @if (conta.envioFalhou) {
-        <h1>Falta a confirmação.</h1>
-        <p class="notice error" role="alert">{{ conta.mensagem }}</p>
-      } @else {
-        <h1>Verifica o teu email.</h1>
-        <p class="notice" role="status">{{ conta.mensagem }}</p>
-        <p class="muted">Enviámos a ligação para {{ conta.email }}. É válida durante 24 horas.</p>
-      }
+      <h1 id="titulo-conta-criada" tabindex="-1">Verifica o teu email.</h1>
+      <p class="notice" role="status">{{ conta.mensagem }}</p>
+      <!-- O email segue em segundo plano (I112): a página não sabe se o envio correu bem (UC-F001-01 E5). -->
       <p class="muted">
-        Não recebeste a ligação?
+        Pedimos o envio da ligação para {{ conta.email }}. É válida durante 24 horas.
+      </p>
+      <p class="muted">
+        A ligação não chegou em alguns minutos?
         <a routerLink="/reenviar-confirmacao" [state]="{ email: conta.email }">Pede uma nova</a>
       </p>
       <a routerLink="/entrar">Ir para a página de entrada</a>
@@ -137,10 +137,12 @@ export class RegistoPage {
   private readonly auth = inject(AutenticacaoApiService);
   private readonly ui = inject(NotificacaoUiService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   // Validação só para usabilidade: quem decide é a API, e o domínio do email vem da configuração dela.
   readonly formulario = inject(FormBuilder).nonNullable.group({
     nome: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)]],
-    // O Validators.email já recusa endereços com mais de 254 caracteres.
+    // O Validators.email já recusa endereços com mais de 254 caracteres. O campo `type="email"` tira
+    // os espaços das pontas antes de o Angular ler o valor, por isso o email segue como está.
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(8), palavraPasseForte]],
     confirmacao: ['', [Validators.required, igualA('password')]],
@@ -149,6 +151,7 @@ export class RegistoPage {
   readonly erro = signal('');
   readonly contaCriada = signal<ContaCriada | null>(null);
 
+  // Volta a validar a confirmação quando muda a palavra-passe, mesmo que o campo da confirmação não tenha sido alterado.
   constructor() {
     const { password, confirmacao } = this.formulario.controls;
     password.valueChanges
@@ -156,11 +159,13 @@ export class RegistoPage {
       .subscribe(() => confirmacao.updateValueAndValidity());
   }
 
+  // Indica se o erro do campo já pode ser mostrado: o campo é inválido e já foi tocado.
   invalido(campo: Campo) {
     const controlo = this.formulario.controls[campo];
     return controlo.touched && controlo.invalid;
   }
 
+  // Devolve a primeira mensagem de erro visível do campo, ou uma lista vazia.
   erros(campo: Campo): string[] {
     if (!this.invalido(campo)) return [];
     const [primeiro] = Object.keys(this.formulario.controls[campo].errors ?? {});
@@ -170,32 +175,35 @@ export class RegistoPage {
   registar() {
     if (this.aRegistar()) return;
     this.formulario.markAllAsTouched();
-    if (this.formulario.invalid) return;
+    if (this.formulario.invalid) {
+      focarPrimeiroInvalido(this.formulario);
+      return;
+    }
     this.ui.limpar();
     this.erro.set('');
     this.aRegistar.set(true);
     const { nome, email, password } = this.formulario.getRawValue();
-    const emailLimpo = email.trim();
     this.auth
-      .registar({ nome: nome.trim(), email: emailLimpo, password })
+      .registar({ nome: nome.trim(), email, password })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.aRegistar.set(false)),
       )
       .subscribe({
-        next: ({ mensagem }) => this.concluir(emailLimpo, mensagem, false),
-        error: (erro: ErroApi) => {
-          // O 503 da API significa que a conta ficou criada e só falhou o email: repetir daria 409.
-          // Um 503 sem mensagem da API vem da infraestrutura e não garante que a conta exista.
-          if (erro.status === 503 && erro.mensagemDaApi)
-            this.concluir(emailLimpo, erro.message, true);
-          else this.erro.set(erro.message);
-        },
+        // A API responde sempre 202 com a conta gravada; o email segue em segundo plano (I112).
+        next: ({ mensagem }) => this.concluir(email, mensagem),
+        // 400 (email não académico) e 409 (email já registado) ficam junto do formulário.
+        error: (erro: ErroApi) => this.erro.set(erro.message),
       });
   }
 
-  private concluir(email: string, mensagem: string, envioFalhou: boolean) {
+  /**
+   * Limpa o formulário e mostra a confirmação da conta criada. O botão que tinha o foco desaparece
+   * com o formulário, por isso o foco passa para o título da confirmação (RC21-03).
+   */
+  private concluir(email: string, mensagem: string) {
     this.formulario.reset();
-    this.contaCriada.set({ email, mensagem, envioFalhou });
+    this.contaCriada.set({ email, mensagem });
+    focarDepoisDeDesenhar(this.injector, 'titulo-conta-criada');
   }
 }

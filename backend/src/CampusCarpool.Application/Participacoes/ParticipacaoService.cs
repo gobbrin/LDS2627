@@ -32,24 +32,29 @@ public sealed class ParticipacaoService(
     IRotaService rotaService,
     IServicoMapasRotas mapas) : IParticipacaoService
 {
-    private static readonly Erro ViagemIndisponivel = new(TipoErro.Conflito, "Viagem indisponível.");
+    private static readonly Erro ViagemNaoAtiva = new(TipoErro.Conflito, PreparacaoDePedido.MensagemViagemNaoAtiva);
+    private static readonly Erro ViagemJaPartiu = new(TipoErro.Conflito, PreparacaoDePedido.MensagemViagemJaPartiu);
     private static readonly Erro NaoEncontrada = new(TipoErro.NaoEncontrado, "Pedido não encontrado.");
     private static readonly Erro Proibido = new(TipoErro.Proibido, "Não tens permissão para gerir este pedido.");
-    private static readonly Erro EstadoNaoPermite = new(TipoErro.Conflito, "O estado atual do pedido não permite esta operação.");
+
+    // RC24-D2: cada 409 de estado diz a causa (UC-F004-04 E1/E2, F004-05 E1, F004-08 E1), em vez de uma só mensagem.
+    private static readonly Erro PedidoJaAceite = new(TipoErro.Conflito, "O pedido já foi aceite.");
+    private static readonly Erro PedidoJaRejeitado = new(TipoErro.Conflito, "O pedido já foi rejeitado.");
+    private static readonly Erro PedidoJaCancelado = new(TipoErro.Conflito, "O pedido já foi cancelado.");
+    private static readonly Erro AceiteDepoisDaPartida = new(
+        TipoErro.Conflito,
+        "A participação aceite só pode ser cancelada até à hora de partida.");
+
     private static readonly Erro SemCapacidade = new(TipoErro.Conflito, "Sem lugares disponíveis.");
     private static readonly Erro LugaresInconsistentes = new(TipoErro.Conflito, "A capacidade da viagem está inconsistente.");
-    private static readonly Erro RotaIndisponivel = new(
-        TipoErro.ServicoIndisponivel,
-        "Serviço de mapas indisponível: não foi possível recalcular a rota.");
-
     // As regras do pedido antes de gravar; as mesmas da simulação do passageiro (POST /viagens/{id}/simular-pedido).
     private readonly PreparacaoDePedido preparacao = new(repositorioParticipacoes, mapas);
 
     /// <inheritdoc />
     /// <remarks>
-    /// Passos, por ordem (BE-05): (1) validar o texto dos pontos, sem BD; (2) ler a viagem; (3) validar a viagem, os
+    /// Passos, por ordem (I112): (1) validar o texto dos pontos, sem BD; (2) ler a viagem; (3) validar a viagem, os
     /// pontos e obter as coordenadas (<see cref="PreparacaoDePedido.PrepararAsync"/>); (4) confirmar que a viagem
-    /// continua ativa; (5) gravar e avisar o condutor.
+    /// continua ativa e por partir; (5) gravar e avisar o condutor.
     /// </remarks>
     public async Task<Resultado<PedidoCriado>> CriarPedidoAsync(
         Guid viagemId,
@@ -77,7 +82,12 @@ public sealed class ParticipacaoService(
         // 4. Os mapas podem demorar até 10 s e a gravação do pedido não toca na linha da viagem, por isso Versao não
         // deteta a mudança. Sem isto, o pedido ficaria Pendente para sempre numa viagem já terminada.
         if (await repositorioViagens.ObterEstadoAsync(viagem.Id, ct) != EstadoViagem.Ativa)
-            return ViagemIndisponivel;
+            return ViagemNaoAtiva;
+
+        // RC24-17 / RF-F004-01: a hora de partida também pode ter passado durante a espera pelos mapas. Os lugares não
+        // se voltam a ver: um pedido pendente não ocupa lugar e aceitar volta a verificá-los.
+        if (viagem.PartidaEm <= DateTime.UtcNow)
+            return ViagemJaPartiu;
 
         // 5. O pedido fica pendente, sem descontar lugares.
         return await GravarENotificarPedidoAsync(viagem, preparado.Valor, ct);
@@ -121,24 +131,22 @@ public sealed class ParticipacaoService(
         Guid utilizadorId,
         CancellationToken ct)
     {
-        var participacao = await repositorioParticipacoes
-            .ObterPorIdAsync(participacaoId, ct);
+        Resultado<(Participacao Participacao, Viagem Viagem)> carregado = await CarregarAsync(participacaoId, ct);
 
-        if (participacao is null)
-            return NaoEncontrada;
+        if (carregado.Erro is { } naoEncontrada)
+            return naoEncontrada;
 
-        var viagem = await repositorioViagens
-            .ObterPorIdAsync(participacao.ViagemId, ct);
-
-        if (viagem is null)
-            return NaoEncontrada;
+        var (participacao, viagem) = carregado.Valor;
 
         if (viagem.CondutorId != utilizadorId)
             return Proibido;
 
         // RF-F004-10 / AD-001, regra 3 (F5): só pedidos pendentes de viagens ativas, mesmo depois da hora de partida.
-        if (!participacao.EstaPendente || !viagem.EstaAtiva)
-            return EstadoNaoPermite;
+        if (!participacao.EstaPendente)
+            return PedidoJaDecidido(participacao);
+
+        if (!viagem.EstaAtiva)
+            return ViagemNaoAtiva;
 
         var aceites = await repositorioParticipacoes.ListarPorViagemAsync(
             viagem.Id,
@@ -152,14 +160,15 @@ public sealed class ParticipacaoService(
         if (!viagem.TemLugarLivre)
             return SemCapacidade;
 
-        // RF-F008-05 / P-19: um pedido com paragens novas recalcula a rota; sem o Serviço de Mapas é recusado e nada
-        // muda. Sem paragens novas a rota guardada continua certa e não se chamam os mapas (decisão de 16/11, BE-03).
+        // RF-F008-05 / P-19: tenta recalcular a rota antes de aceitar. Uma falha dos mapas não deve bloquear a decisão
+        // do condutor: aceita-se o pedido, invalida-se a rota guardada e a consulta seguinte tenta recalculá-la de novo.
+        // Sem paragens novas, a rota guardada continua certa e não se chamam os mapas (decisão de 16/11, I112).
         if (RotaService.AcrescentaParagens(viagem, participacao))
         {
             bool rotaAtualizada = await rotaService.RecalcularAsync(viagem, [.. aceites, participacao], ct);
 
             if (!rotaAtualizada)
-                return RotaIndisponivel;
+                viagem.MarcarRotaPorRecalcular();
         }
 
         participacao.Aceitar(DateTime.UtcNow);
@@ -194,23 +203,18 @@ public sealed class ParticipacaoService(
         Guid utilizadorId,
         CancellationToken ct)
     {
-        var participacao = await repositorioParticipacoes
-            .ObterPorIdAsync(participacaoId, ct);
+        Resultado<(Participacao Participacao, Viagem Viagem)> carregado = await CarregarAsync(participacaoId, ct);
 
-        if (participacao is null)
-            return NaoEncontrada;
+        if (carregado.Erro is { } naoEncontrada)
+            return naoEncontrada;
 
-        var viagem = await repositorioViagens
-            .ObterPorIdAsync(participacao.ViagemId, ct);
-
-        if (viagem is null)
-            return NaoEncontrada;
+        var (participacao, viagem) = carregado.Valor;
 
         if (viagem.CondutorId != utilizadorId)
             return Proibido;
 
         if (!participacao.EstaPendente)
-            return EstadoNaoPermite;
+            return PedidoJaDecidido(participacao);
 
         participacao.Rejeitar();
 
@@ -234,68 +238,106 @@ public sealed class ParticipacaoService(
         Guid utilizadorId,
         CancellationToken ct)
     {
-        var participacao = await repositorioParticipacoes
-            .ObterPorIdAsync(participacaoId, ct);
+        // 1. Carregar a participação e a viagem.
+        Resultado<(Participacao Participacao, Viagem Viagem)> carregado = await CarregarAsync(participacaoId, ct);
 
-        if (participacao is null)
-            return NaoEncontrada;
+        if (carregado.Erro is { } naoEncontrada)
+            return naoEncontrada;
 
-        var viagem = await repositorioViagens
-            .ObterPorIdAsync(participacao.ViagemId, ct);
+        var (participacao, viagem) = carregado.Valor;
 
-        if (viagem is null)
-            return NaoEncontrada;
-
-        // AD-001 (F1, DC-35): só o passageiro cancela; o condutor rejeita pendentes ou indisponibiliza a viagem.
+        // 2. AD-001 (F1, DC-35): só o passageiro cancela; o condutor rejeita pendentes ou indisponibiliza a viagem.
         if (participacao.PassageiroId != utilizadorId)
             return Proibido;
 
         var agora = DateTime.UtcNow;
 
-        // Pendente, ou aceite até à hora de partida (P-03).
+        // 3. Pendente, ou aceite até à hora de partida (P-03, RF-F004-16). Um aceite que não se pode cancelar é um
+        // aceite depois da partida; os outros casos são pedidos já rejeitados ou cancelados.
         if (!participacao.PodeSerCanceladaPeloPassageiro(viagem, agora))
-            return EstadoNaoPermite;
+            return participacao.EstaAceite ? AceiteDepoisDaPartida : PedidoJaDecidido(participacao);
 
-        if (participacao.EstaAceite)
-        {
-            var aceites = await repositorioParticipacoes.ListarPorViagemAsync(
-                viagem.Id,
-                EstadoParticipacao.Aceite,
-                ct);
+        // 4. Só um aceite ocupa lugar e pode estar na rota. P-21: cancelar um pedido pendente não gera notificação.
+        if (participacao.EstaAceite && await LibertarLugarERotaAsync(viagem, participacao, ct) is { } inconsistente)
+            return inconsistente;
 
-            if (aceites.Count == 0 || !viagem.LugaresConsistentes(aceites.Count))
-                return LugaresInconsistentes;
-
-            // RF-F004-17: liberta o lugar.
-            viagem.LibertarLugar();
-
-            // RF-F008-05 / P-19: o cancelamento nunca é recusado; sem o Serviço de Mapas, a rota fica por recalcular.
-            // Uma participação sem paragens não está na rota, por isso a rota guardada mantém-se (BE-03).
-            if (RotaService.AcrescentaParagens(viagem, participacao))
-            {
-                bool rotaAtualizada = await rotaService.RecalcularAsync(
-                    viagem,
-                    aceites.Where(p => p.Id != participacao.Id).ToList(),
-                    ct);
-
-                if (!rotaAtualizada)
-                    viagem.MarcarRotaPorRecalcular();
-            }
-
-            // RF-F006-02 e RF-F006-14 / P-23: são notificados o condutor e os restantes passageiros aceites.
-            // P-21: cancelar um pedido pendente não gera notificação.
-            notificacaoService.RegistarAlteracaoViagem(
-                viagem.Id,
-                viagem.CondutorId,
-                aceites.Where(p => p.Id != participacao.Id).Select(p => p.PassageiroId),
-                utilizadorId,
-                "Um passageiro cancelou a sua participação na viagem.");
-        }
-
+        // 5. Cancelar e gravar tudo de uma vez.
         participacao.CancelarPeloPassageiro(viagem, agora);
 
         await unidadeDeTrabalho.ConfirmarAsync(ct);
 
         return Resultado.Sucesso;
     }
+
+    /// <summary>
+    /// Caminho do cancelamento de uma participação aceite (RF-F004-17): liberta o lugar, recalcula a rota e regista a
+    /// notificação do condutor e dos outros passageiros aceites. Não grava.
+    /// </summary>
+    /// <param name="viagem">Viagem da participação, rastreada.</param>
+    /// <param name="participacao">Participação aceite que o passageiro cancela.</param>
+    /// <param name="ct">Cancelamento.</param>
+    /// <returns>O erro 409 se os lugares guardados não baterem com os aceites; <c>null</c> se correu bem.</returns>
+    private async Task<Erro?> LibertarLugarERotaAsync(Viagem viagem, Participacao participacao, CancellationToken ct)
+    {
+        var aceites = await repositorioParticipacoes.ListarPorViagemAsync(viagem.Id, EstadoParticipacao.Aceite, ct);
+
+        if (aceites.Count == 0 || !viagem.LugaresConsistentes(aceites.Count))
+            return LugaresInconsistentes;
+
+        var restantes = aceites.Where(p => p.Id != participacao.Id).ToList();
+
+        // RF-F004-17: liberta o lugar.
+        viagem.LibertarLugar();
+
+        // RF-F008-05 / P-19: o cancelamento nunca é recusado; sem o Serviço de Mapas, a rota fica por recalcular.
+        // Uma participação sem paragens não está na rota, por isso a rota guardada mantém-se (I112).
+        if (RotaService.AcrescentaParagens(viagem, participacao)
+            && !await rotaService.RecalcularAsync(viagem, restantes, ct))
+        {
+            viagem.MarcarRotaPorRecalcular();
+        }
+
+        // RF-F006-02 e RF-F006-14 / P-23: são notificados o condutor e os restantes passageiros aceites.
+        notificacaoService.RegistarAlteracaoViagem(
+            viagem.Id,
+            viagem.CondutorId,
+            restantes.Select(p => p.PassageiroId),
+            participacao.PassageiroId,
+            "Um passageiro cancelou a sua participação na viagem.");
+
+        return null;
+    }
+
+    /// <summary>Lê a participação e a sua viagem, rastreadas, para aceitar, rejeitar ou cancelar (RC24-C1).</summary>
+    /// <param name="participacaoId">Participação pedida no endereço.</param>
+    /// <param name="ct">Cancelamento.</param>
+    /// <returns>As duas entidades; 404 «Pedido não encontrado.» se faltar alguma.</returns>
+    private async Task<Resultado<(Participacao Participacao, Viagem Viagem)>> CarregarAsync(
+        Guid participacaoId,
+        CancellationToken ct)
+    {
+        Participacao? participacao = await repositorioParticipacoes.ObterPorIdAsync(participacaoId, ct);
+
+        if (participacao is null)
+            return NaoEncontrada;
+
+        Viagem? viagem = await repositorioViagens.ObterPorIdAsync(participacao.ViagemId, ct);
+
+        if (viagem is null)
+            return NaoEncontrada;
+
+        return (participacao, viagem);
+    }
+
+    /// <summary>
+    /// Erro 409 de um pedido que já não está pendente, com a causa (RC24-D2): já foi aceite, rejeitado ou cancelado.
+    /// </summary>
+    /// <param name="participacao">Pedido fora do estado <c>Pendente</c>.</param>
+    /// <returns>O erro com a mensagem do estado atual do pedido.</returns>
+    private static Erro PedidoJaDecidido(Participacao participacao) => participacao.Estado switch
+    {
+        EstadoParticipacao.Aceite => PedidoJaAceite,
+        EstadoParticipacao.Rejeitada => PedidoJaRejeitado,
+        _ => PedidoJaCancelado,
+    };
 }

@@ -12,7 +12,7 @@ using Xunit;
 namespace CampusCarpool.Tests.Integration;
 
 /// <summary>
-/// Limites por cliente atrás de um proxy reverso (BE-20, I112): os cabeçalhos <c>X-Forwarded-For</c> só contam quando
+/// Limites por cliente atrás de um proxy reverso (I112): os cabeçalhos <c>X-Forwarded-For</c> só contam quando
 /// o proxy está na configuração <c>ProxyReverso</c>.
 /// </summary>
 public sealed class ProxyReversoTests
@@ -66,7 +66,7 @@ public sealed class ProxyReversoTests
     /// </summary>
     /// <remarks>
     /// Em simultâneo, para os 11 caberem na mesma janela de um minuto do limitador: o limite é verificado à entrada do
-    /// pedido, antes do login. Em série, com a máquina carregada, os 11 logins podiam passar de um minuto (R1).
+    /// pedido, antes do login. Em série, com a máquina carregada, os 11 logins podiam passar de um minuto.
     /// </remarks>
     private static async Task<HttpStatusCode[]> OnzeLoginsDeClientesDiferentesAsync(HttpClient cliente)
     {

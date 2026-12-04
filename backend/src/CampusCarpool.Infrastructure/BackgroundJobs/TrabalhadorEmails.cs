@@ -7,7 +7,7 @@ namespace CampusCarpool.Infrastructure.BackgroundJobs;
 
 /// <summary>
 /// Trabalhador em segundo plano que lê a <see cref="IFilaEmails"/> e envia cada email de confirmação pelo
-/// <see cref="IServicoEmail"/> (Brevo), fora do pedido HTTP (BE-12).
+/// <see cref="IServicoEmail"/> (Brevo), fora do pedido HTTP (I112).
 /// </summary>
 /// <remarks>
 /// Igual ao <see cref="TrabalhadorNotificacoesPush"/>: cada envio usa um <em>scope</em> de DI novo (o

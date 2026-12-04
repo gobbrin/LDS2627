@@ -96,6 +96,23 @@ public sealed class ConsultasViagemTests : IDisposable
         Assert.IsType<OkObjectResult>(await Controller(pendente.Id).Consultar(viagem.Id, default));
     }
 
+    [Fact]
+    /// <summary>
+    /// A7 / RF-F004-06: uma viagem ativa que já partiu continua invisível a quem não participa (404), mas a mensagem
+    /// diz o motivo; o condutor e quem tem pedido continuam a consultar.
+    /// </summary>
+    public async Task I112_158_ViagemQueJaPartiu_QuemNaoParticipaRecebeOMotivo()
+    {
+        var viagem = await CriarViagem();
+        viagem.PartidaEm = DateTime.UtcNow.AddMinutes(-5);
+        await db.SaveChangesAsync();
+
+        RespostasDeErro.AssertErro(
+            await Controller(outro.Id).Consultar(viagem.Id, default), 404, "Esta viagem já partiu e já não aceita pedidos.");
+        Assert.IsType<OkObjectResult>(await Controller(condutor.Id).Consultar(viagem.Id, default));
+        Assert.IsType<OkObjectResult>(await Controller(passageiro.Id).Consultar(viagem.Id, default));
+    }
+
     private static T Campo<T>(object? resposta, string nome) =>
         (T)resposta!.GetType().GetProperty(nome)!.GetValue(resposta)!;
 
@@ -137,6 +154,74 @@ public sealed class ConsultasViagemTests : IDisposable
         Assert.Equal(condutorDetalhes, Campo<CondutorViagem>(resultado, "Condutor"));
         Assert.Equal(1, Campo<int>(resultado, "PontosAdicionais"));
     }
+
+    [Fact]
+    /// <summary>
+    /// P-11: os detalhes trazem os lugares oferecidos ao lado dos disponíveis, para o ecrã de alteração não depender
+    /// da lista paginada das viagens do condutor (uma viagem fora da 1.ª página não se conseguia alterar).
+    /// </summary>
+    public async Task I112_126_Detalhes_TrazemOsLugaresOferecidos()
+    {
+        // 3 lugares oferecidos e um passageiro aceite: ficam 2 disponíveis.
+        var viagem = await CriarViagem(lugaresDisponiveis: 2);
+
+        var detalhes = Assert.IsType<DetalhesViagem>(
+            Assert.IsType<OkObjectResult>(await Controller(condutor.Id).Consultar(viagem.Id, default)).Value);
+
+        Assert.Equal(3, detalhes.LugaresOferecidos);
+        Assert.Equal(2, detalhes.LugaresDisponiveis);
+    }
+
+    [Fact]
+    /// <summary>
+    /// RF-F004-06, RF-F004-14: o detalhe traz o pedido pendente ou aceite de quem consulta (<c>minhaParticipacao</c>);
+    /// um pedido rejeitado ou cancelado, a falta de pedido e o condutor dão <c>null</c>. Os clientes deixam de procurar o
+    /// pedido no histórico e só pedem os passageiros com o pedido aceite (P-13).
+    /// </summary>
+    public async Task I112_127_Detalhes_TrazemOPedidoAtivoDeQuemConsulta()
+    {
+        var viagem = await CriarViagem();
+        // O pedido cancelado é o caso que os clientes provocam ao cancelar (RF-F004-15): deixa de ser «o meu pedido».
+        var cancelou = NovoUtilizador("Cancelou");
+        db.Add(cancelou);
+        db.Participacoes.AddRange(
+            new Participacao { ViagemId = viagem.Id, PassageiroId = outro.Id, Estado = EstadoParticipacao.Rejeitada, Recolha = "Maia", RecolhaLatitude = 41.23m, RecolhaLongitude = -8.62m },
+            new Participacao { ViagemId = viagem.Id, PassageiroId = cancelou.Id, Estado = EstadoParticipacao.Cancelada, Recolha = "Maia", RecolhaLatitude = 41.23m, RecolhaLongitude = -8.62m });
+        await db.SaveChangesAsync();
+        Assert.Null((await DetalhesPara(cancelou.Id, viagem.Id)).MinhaParticipacao);
+
+        var aceite = await DetalhesPara(passageiro.Id, viagem.Id);
+        Assert.Equal("Aceite", aceite.MinhaParticipacao?.Estado);
+        Assert.Equal(db.Participacoes.Single(p => p.PassageiroId == passageiro.Id).Id, aceite.MinhaParticipacao?.Id);
+
+        Assert.Equal("Pendente", (await DetalhesPara(pendente.Id, viagem.Id)).MinhaParticipacao?.Estado);
+        Assert.Null((await DetalhesPara(outro.Id, viagem.Id)).MinhaParticipacao);
+        Assert.Null((await DetalhesPara(condutor.Id, viagem.Id)).MinhaParticipacao);
+    }
+
+    [Fact]
+    /// <summary>
+    /// RF-F002-12, RF-F004-19, P-16: concluir a viagem cancela os pendentes e mantém os aceites; o aceite continua a ver o
+    /// seu pedido como <c>Aceite</c> no detalhe. Os clientes usam-no para avaliar e para não oferecer «Cancelar» a um
+    /// aceite de uma viagem que já partiu (RF-F004-16).
+    /// </summary>
+    public async Task I112_128_Detalhes_ViagemConcluida_OAceiteContinuaAceite()
+    {
+        var viagem = await CriarViagem();
+        // Só se conclui uma viagem que já partiu.
+        viagem.PartidaEm = DateTime.UtcNow.AddHours(-2);
+        var pendentes = db.Participacoes.Where(p => p.ViagemId == viagem.Id && p.Estado == EstadoParticipacao.Pendente).ToList();
+        viagem.Concluir(DateTime.UtcNow, pendentes);
+        await db.SaveChangesAsync();
+
+        Assert.Equal("Aceite", (await DetalhesPara(passageiro.Id, viagem.Id)).MinhaParticipacao?.Estado);
+        Assert.Null((await DetalhesPara(pendente.Id, viagem.Id)).MinhaParticipacao);
+    }
+
+    // Consulta o detalhe como o utilizador indicado e devolve o DTO da resposta 200.
+    private async Task<DetalhesViagem> DetalhesPara(Guid utilizadorId, Guid viagemId) =>
+        Assert.IsType<DetalhesViagem>(
+            Assert.IsType<OkObjectResult>(await Controller(utilizadorId).Consultar(viagemId, default)).Value);
 
     [Fact]
     /// <summary>RF-F003-07 / DEF-BE-012, P-13: só o condutor e os aceites veem os passageiros e os pontos.</summary>
@@ -242,7 +327,7 @@ public sealed class ConsultasViagemTests : IDisposable
             new Mensagem { RemetenteId = pendente.Id, DestinatarioId = outro.Id, Conteudo = "de terceiros", EnviadoEm = agora });
         await db.SaveChangesAsync();
 
-        // I112 (BE-07): o repositório devolve as mensagens e o serviço monta o resumo.
+        // I112: o repositório devolve as mensagens e o serviço monta o resumo.
         var conversas = (await new CampusCarpool.Application.Comunicacao.MensagemService(
                 new CampusCarpool.Infrastructure.Repositories.RepositorioMensagens(db),
                 new CampusCarpool.Infrastructure.Repositories.RepositorioUtilizadores(db),
@@ -263,5 +348,50 @@ public sealed class ConsultasViagemTests : IDisposable
         var viagem = await CriarViagem();
 
         Assert.IsType<OkObjectResult>(await Controller(outro.Id).Consultar(viagem.Id, default));
+    }
+
+    [Fact]
+    /// <summary>
+    /// RF-F003-02 (desenho A, decisão 1 de 01/12): a pesquisa devolve a duração total da rota guardada, como o detalhe,
+    /// para bater certo com a distância da rota atual; sem rota guardada, a duração da criação (P-04). A duração de
+    /// P-04 na viagem não muda.
+    /// </summary>
+    public async Task I112_157_Pesquisa_DuracaoDaRotaGuardada_ComADaViagemComoReserva()
+    {
+        // Formato da I112: a rota com a recolha (10 + 20 min); a criação tinha 25 min.
+        var comRota = await CriarViagemComRotaEAvaliacoes();
+        comRota.DuracaoMinutos = 25;
+
+        // Formato antigo (só a lista de pontos): 15 + 25 min.
+        var antiga = await CriarViagem();
+        antiga.DuracaoMinutos = 25;
+        antiga.RotaPontos =
+            "[{\"ordem\":0,\"tipo\":\"Origem\",\"participacaoId\":null,\"local\":\"Porto\",\"latitude\":41.15,\"longitude\":-8.61," +
+            "\"adicional\":false,\"distanciaKm\":0,\"duracaoMinutos\":0}," +
+            "{\"ordem\":1,\"tipo\":\"Recolha\",\"participacaoId\":\"" + Guid.NewGuid() + "\",\"local\":\"Maia\",\"latitude\":41.23," +
+            "\"longitude\":-8.62,\"adicional\":true,\"distanciaKm\":12,\"duracaoMinutos\":15}," +
+            "{\"ordem\":2,\"tipo\":\"DestinoViagem\",\"participacaoId\":null,\"local\":\"Braga\",\"latitude\":41.55," +
+            "\"longitude\":-8.42,\"adicional\":false,\"distanciaKm\":40,\"duracaoMinutos\":25}]";
+
+        // Rota por recalcular: fica a duração da criação.
+        var semRota = await CriarViagem();
+        semRota.DuracaoMinutos = 25;
+        await db.SaveChangesAsync();
+
+        var pesquisa = Assert.IsType<OkObjectResult>(await ServicosDeTeste.CriarPesquisaController(db).Pesquisar(null, null, null, null)).Value!;
+        var viagens = Assert.IsType<ResultadoPesquisa>(pesquisa).Viagens;
+
+        Assert.Equal(30, viagens.Single(v => v.Id == comRota.Id).DuracaoMinutos);
+        Assert.Equal(40, viagens.Single(v => v.Id == antiga.Id).DuracaoMinutos);
+        Assert.Equal(1, viagens.Single(v => v.Id == antiga.Id).PontosAdicionais);
+        Assert.Equal(25, viagens.Single(v => v.Id == semRota.Id).DuracaoMinutos);
+
+        // A mesma duração que o detalhe mostra.
+        var detalhes = Assert.IsType<OkObjectResult>(await Controller(outro.Id).Consultar(comRota.Id, default)).Value!;
+        Assert.Equal(30, Campo<int?>(detalhes, "DuracaoMinutos"));
+
+        // A duração da conclusão automática (P-04) continua a da criação.
+        db.ChangeTracker.Clear();
+        Assert.Equal(25, (await db.Viagens.SingleAsync(v => v.Id == comRota.Id)).DuracaoMinutos);
     }
 }

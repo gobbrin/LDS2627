@@ -119,7 +119,7 @@ public sealed class MigracoesSqlServerTests
             unico.Properties.Select(propriedade => propriedade.Name));
     }
 
-    /// <summary>BE-33 (I112): a conversa tem o índice do par e da data de envio, usado pela paginação por cursor.</summary>
+    /// <summary>I112: a conversa tem o índice do par e da data de envio, usado pela paginação por cursor.</summary>
     [Fact]
     public void I112_IndiceDaConversa_ParEDataDeEnvio()
     {
@@ -137,7 +137,7 @@ public sealed class MigracoesSqlServerTests
     }
 
     /// <summary>
-    /// BE-33 (modelo de dados v07), SQL Server com as migrations: as restrições que só existem em SQL Server recusam a
+    /// I112 (modelo de dados v07), SQL Server com as migrations: as restrições que só existem em SQL Server recusam a
     /// linha que as viola, pelo nome, e os índices novos existem com as colunas certas.
     /// </summary>
     [SqlServerFact]
@@ -183,7 +183,7 @@ public sealed class MigracoesSqlServerTests
     }
 
     /// <summary>
-    /// BE-33: a migration v07 sobre uma BD com dados antigos do m3. Um pedido sem pontos não a impede (as restrições
+    /// A migration v07 sobre uma BD com dados antigos do m3. Um pedido sem pontos não a impede (as restrições
     /// novas são <c>WITH NOCHECK</c>) e continua a poder ser cancelado; um aceite sem data fica com a data do pedido.
     /// </summary>
     [SqlServerFact]
@@ -223,6 +223,60 @@ public sealed class MigracoesSqlServerTests
 
             // Cancelar só mexe no estado: o SQL Server não volta a verificar o CHECK dos pontos.
             Assert.Equal(1, await db.Database.ExecuteSqlRawAsync("UPDATE Participacoes SET Estado = N'Cancelada'"));
+        }
+        finally
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+    }
+
+    /// <summary>
+    /// A migration do índice único das ligações sobre dados com a ordem repetida: renumera sem apagar nenhuma, e
+    /// depois o índice recusa uma ordem repetida. Com dez pedidos simultâneos, o perfil fica com 5 (RF-F001-15, P-27).
+    /// </summary>
+    [SqlServerFact]
+    public async Task I112_141_LigacoesComOrdemRepetida_SaoRenumeradas_EOMaximoResisteAPedidosSimultaneos()
+    {
+        var opcoes = OpcoesBaseDadosNova();
+        await using var db = new CampusCarpoolDbContext(opcoes);
+
+        try
+        {
+            var migrador = db.GetInfrastructure().GetRequiredService<IMigrator>();
+            await migrador.MigrateAsync("20261118113310_I112_NotificacaoRemetente");
+
+            var dono = Guid.NewGuid();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO Utilizadores (Id, Nome, Email, PasswordHash, EmailConfirmado, CriadoEm)
+                VALUES ({dono}, N'Dono', N'ligacoes@estg.ipp.pt', N'hash', 1, SYSUTCDATETIME());
+
+                INSERT INTO LigacoesExternas (Id, UtilizadorId, Url, Ordem)
+                VALUES (NEWID(), {dono}, N'https://exemplo.pt/a', 0),
+                       (NEWID(), {dono}, N'https://exemplo.pt/b', 0),
+                       (NEWID(), {dono}, N'https://exemplo.pt/c', 1),
+                       (NEWID(), {dono}, N'https://exemplo.pt/d', 2);
+                """);
+
+            await db.Database.MigrateAsync();
+
+            var ordens = await db.LigacoesExternas.AsNoTracking().OrderBy(l => l.Ordem).Select(l => l.Ordem).ToListAsync();
+            Assert.Equal([1, 2, 3, 4], ordens);
+            await AssertRecusaAsync(
+                db,
+                $"INSERT INTO LigacoesExternas (Id, UtilizadorId, Url, Ordem) VALUES (NEWID(), '{dono}', N'https://exemplo.pt/e', 4)",
+                "IX_LigacoesExternas_UtilizadorId_Ordem");
+
+            // Cada pedido tem o seu contexto, como na API.
+            var pedidos = Enumerable.Range(0, 10).Select(async i =>
+            {
+                await using var contexto = new CampusCarpoolDbContext(opcoes);
+                return await ServicosDeTeste.CriarPerfil(contexto)
+                    .AdicionarLigacaoAsync(dono, $"https://exemplo.pt/{i}", null, default);
+            });
+            var resultados = await Task.WhenAll(pedidos);
+
+            Assert.Single(resultados, r => r.Erro is null);
+            Assert.Equal(5, await db.LigacoesExternas.CountAsync());
         }
         finally
         {

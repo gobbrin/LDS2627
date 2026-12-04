@@ -19,10 +19,9 @@ export function urlHttp(controlo: AbstractControl<string>): ValidationErrors | n
 /** RF-F002-04: texto diferente do de outro campo, sem distinguir maiúsculas nem espaços nas pontas. */
 export function diferenteDe(campo: string): ValidatorFn {
   return (controlo) => {
+    // Só se comparam textos; um valor vazio ou que não seja texto conta como vazio.
     const normalizar = (valor: unknown) =>
-      String(valor ?? '')
-        .trim()
-        .toLowerCase();
+      typeof valor === 'string' ? valor.trim().toLowerCase() : '';
     const valor = normalizar(controlo.value);
     return valor && valor === normalizar(controlo.parent?.get(campo)?.value)
       ? { diferente: true }
@@ -37,3 +36,9 @@ export function igualA(campo: string): ValidatorFn {
     return controlo.value === outro ? null : { diferente: true };
   };
 }
+
+/**
+ * Identificador no formato da API (GUID). As páginas validam o `:id` da rota antes de o usar:
+ * um texto arbitrário nunca existe e o ApiClient recusaria o caminho.
+ */
+export const GUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;

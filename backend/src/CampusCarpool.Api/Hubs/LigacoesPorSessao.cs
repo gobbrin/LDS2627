@@ -7,7 +7,7 @@ namespace CampusCarpool.Api.Hubs;
 
 /// <summary>
 /// Lista das ligações abertas ao <see cref="PedidosHub"/>, cada uma com o <c>jti</c> do token com que entrou, para o
-/// fim de sessão fechar logo as ligações dessa sessão (BE-18, DEF-BE-056, RNF-SEG-03).
+/// fim de sessão fechar logo as ligações dessa sessão (I112, DEF-BE-056, RNF-SEG-03).
 /// </summary>
 /// <remarks>
 /// Registada como Singleton: o hub acrescenta e retira ligações; o <c>AutenticacaoController</c> fecha as da sessão

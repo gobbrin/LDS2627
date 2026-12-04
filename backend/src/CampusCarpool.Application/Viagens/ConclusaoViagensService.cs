@@ -31,7 +31,7 @@ public sealed class ConclusaoViagensService(
         // de cada fornecedor (SQL Server em produção, SQLite nos testes).
         var candidatas = await viagens.ListarAtivasJaPartidasAsync(agora, ct);
 
-        // A mesma regra que Viagem.DeveConcluir, sobre a projeção (BE-31): sem duração estimada, a viagem
+        // A mesma regra que Viagem.DeveConcluir, sobre a projeção (I112): sem duração estimada, a viagem
         // conclui-se à hora de partida.
         var terminadas = new List<Guid>();
 

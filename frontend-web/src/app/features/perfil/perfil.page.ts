@@ -5,7 +5,7 @@ import { finalize } from 'rxjs';
 import { ErroApi } from '../../core/erro-api';
 import { NotificacaoUiService } from '../../core/notificacao-ui.service';
 import { ErroFormularioComponent } from '../../shared/erro-formulario.component';
-import { focarDepoisDeDesenhar } from '../../shared/focar';
+import { focarDepoisDeDesenhar, focarPrimeiroInvalido } from '../../shared/focar';
 import { LigacaoPerfil, PerfilProprio } from '../../shared/models/perfil';
 import { DadosPerfilComponent } from './dados-perfil.component';
 import { LigacoesPerfilComponent } from './ligacoes-perfil.component';
@@ -23,6 +23,7 @@ const MENSAGENS: Record<Campo, Record<string, string>> = {
   instituicao: { maxlength: 'A instituição tem no máximo 150 caracteres.' },
 };
 
+// Consulta o perfil da sessão atual e permite editar os seus dados pessoais e ligações (RF-F001-14, RF-F001-15 e RF-F001-20).
 @Component({
   selector: 'app-perfil-page',
   imports: [
@@ -129,6 +130,7 @@ export class PerfilPage {
     this.carregar();
   }
 
+  // Carrega o perfil próprio, evita pedidos em simultâneo e apresenta a mensagem da API se a consulta falhar (RF-F001-20).
   carregar() {
     if (this.aCarregar()) return;
     this.aCarregar.set(true);
@@ -148,17 +150,20 @@ export class PerfilPage {
       });
   }
 
+  // Indica se o erro do campo já pode ser mostrado: o campo é inválido e já foi tocado.
   invalido(campo: Campo) {
     const controlo = this.formulario.controls[campo];
     return controlo.touched && controlo.invalid;
   }
 
+  // Devolve a primeira mensagem de erro visível do campo, ou uma lista vazia.
   erros(campo: Campo): string[] {
     if (!this.invalido(campo)) return [];
     const [primeiro] = Object.keys(this.formulario.controls[campo].errors ?? {});
     return [MENSAGENS[campo][primeiro]];
   }
 
+  // Preenche o formulário com o perfil recebido e coloca o foco no nome quando abre a edição.
   editar(p: PerfilProprio) {
     this.ui.limpar();
     this.erro.set('');
@@ -171,6 +176,7 @@ export class PerfilPage {
     focarDepoisDeDesenhar(this.injector, 'nome');
   }
 
+  // Fecha a edição, limpa a notificação global e devolve o foco ao botão «Editar perfil».
   fecharEdicao() {
     this.ui.limpar();
     this.aEditar.set(false);
@@ -180,7 +186,10 @@ export class PerfilPage {
   guardar() {
     if (this.aGuardar()) return;
     this.formulario.markAllAsTouched();
-    if (this.formulario.invalid) return;
+    if (this.formulario.invalid) {
+      focarPrimeiroInvalido(this.formulario);
+      return;
+    }
     this.ui.limpar();
     this.erro.set('');
     this.aGuardar.set(true);
@@ -206,6 +215,7 @@ export class PerfilPage {
       });
   }
 
+  // Aplica ao perfil já carregado a lista emitida pela gestão de ligações.
   definirLigacoes(ligacoes: LigacaoPerfil[]) {
     this.perfil.update((p) => p && { ...p, ligacoesExternas: ligacoes });
   }

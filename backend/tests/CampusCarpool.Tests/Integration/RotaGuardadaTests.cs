@@ -219,7 +219,7 @@ public sealed class RotaGuardadaTests : IDisposable
         db.ChangeTracker.Clear();
         int chamadasAntes = mapas.ChamadasRotas;
 
-        // I112 (BE-29): indisponibilizar não chama os mapas; a rota com paragens fica por recalcular.
+        // I112: indisponibilizar não chama os mapas; a rota com paragens fica por recalcular.
         var controller = ComUtilizador(ServicosDeTeste.CriarViagensController(db, mapas.CriarServico()), condutor.Id);
         Assert.IsType<NoContentResult>(await controller.Indisponibilizar(viagem.Id, default));
 
@@ -227,7 +227,7 @@ public sealed class RotaGuardadaTests : IDisposable
         Assert.Null((await ViagemGravada()).RotaPontos);
     }
 
-    /// <summary>BE-29: sem paragens, a rota guardada continua certa e indisponibilizar não chama os mapas.</summary>
+    /// <summary>Sem paragens, a rota guardada continua certa e indisponibilizar não chama os mapas.</summary>
     [Fact]
     public async Task I112_19_IndisponibilizarSemParagens_MantemARotaSemChamarOsMapas()
     {
@@ -254,7 +254,7 @@ public sealed class RotaGuardadaTests : IDisposable
         db.ChangeTracker.Clear();
     }
 
-    /// <summary>BE-03 / DEF-BE-043: aceitar um pedido sem paragens novas não depende dos mapas e mantém a rota.</summary>
+    /// <summary>DEF-BE-043: aceitar um pedido sem paragens novas não depende dos mapas e mantém a rota.</summary>
     [Fact]
     public async Task I112_20_AceitarSemParagens_SemServicoDeMapas_EAceiteEARotaMantemSe()
     {
@@ -270,7 +270,7 @@ public sealed class RotaGuardadaTests : IDisposable
         Assert.Equal(0, mapas.ChamadasRotas);
     }
 
-    /// <summary>BE-03: cancelar uma participação sem paragens também não chama os mapas nem perde a rota.</summary>
+    /// <summary>Cancelar uma participação sem paragens também não chama os mapas nem perde a rota.</summary>
     [Fact]
     public async Task I112_21_CancelarSemParagens_SemServicoDeMapas_MantemARota()
     {
@@ -285,7 +285,7 @@ public sealed class RotaGuardadaTests : IDisposable
         Assert.Equal(0, mapas.ChamadasRotas);
     }
 
-    /// <summary>BE-03: a simulação de um pedido sem paragens devolve a rota guardada, sem chamar os mapas.</summary>
+    /// <summary>A simulação de um pedido sem paragens devolve a rota guardada, sem chamar os mapas.</summary>
     [Fact]
     public async Task I112_22_SimularSemParagens_SemServicoDeMapas_DevolveARotaGuardada()
     {
@@ -358,7 +358,7 @@ public sealed class RotaGuardadaTests : IDisposable
 
     [Fact]
     /// <summary>
-    /// RF-F002-17 e BE-04 (decisão de 16/11): mudar só a hora e os lugares não precisa do Serviço de Mapas; a rota e a
+    /// RF-F002-17 e I112 (decisão de 16/11): mudar só a hora e os lugares não precisa do Serviço de Mapas; a rota e a
     /// duração guardadas mantêm-se.
     /// </summary>
     public async Task I112_17_AlterarSoHoraELugares_SemServicoDeMapas_EAceite()
@@ -384,7 +384,7 @@ public sealed class RotaGuardadaTests : IDisposable
     [InlineData(" braga ", null, "A origem e o destino não podem ser o mesmo local.")]        // Mesmo texto que o destino atual.
     [InlineData("Lisboa", "LISBOA", "A origem e o destino não podem ser o mesmo local.")]     // Mesmo texto entre si.
     [InlineData("Lisboa", "Capital", "A origem e o destino não podem ser o mesmo local.")] // Textos diferentes, coordenadas iguais.
-    /// <summary>RF-F002-16: a alteração aplica a regra de «mesmo local» (D-008), com a mensagem própria (BE-15).</summary>
+    /// <summary>RF-F002-16: a alteração aplica a regra de «mesmo local» (D-008), com a mensagem própria (I112).</summary>
     public async Task I110_40_AlterarParaOMesmoLocal_Devolve400(string origem, string? destino, string mensagem)
     {
         mapas.Locais["Lisboa"] = (38.72, -9.14);
@@ -395,7 +395,7 @@ public sealed class RotaGuardadaTests : IDisposable
         RespostasDeErro.AssertErro(resultado, 400, mensagem);
         Assert.Equal("Porto", (await ViagemGravada()).Origem);
     }
-    // ---------------------------------------------------------------- melhorias da I112 depois da matriz (BE-36, BE-38)
+    // ---------------------------------------------------------------- melhorias da I112 depois da matriz
 
     /// <summary>Linha falsa da HERE que guarda o cancelamento recebido, para ver se a chamada corre dentro do limite de 10 s.</summary>
     private sealed class LinhaQueGuardaOCancelamento : IServicoGeometriaRotas
@@ -421,7 +421,7 @@ public sealed class RotaGuardadaTests : IDisposable
     }
 
     /// <summary>
-    /// BE-36: com a rota por recalcular, a linha da HERE pede-se fora do limite de 10 s dos mapas: recebe o
+    /// Com a rota por recalcular, a linha da HERE pede-se fora do limite de 10 s dos mapas: recebe o
     /// cancelamento do pedido (aqui, um que nunca cancela) e não o limite da ChamadaMapas (que é sempre cancelável).
     /// Sem linha, a rota grava-se na mesma e a resposta traz retas.
     /// </summary>
@@ -442,7 +442,7 @@ public sealed class RotaGuardadaTests : IDisposable
         Assert.Equal(["Porto", "Braga"], Locais(await ViagemGravada()));
     }
 
-    /// <summary>BE-38 b: simular um pedido sem paragens com a rota por recalcular pede uma só matriz (e não duas).</summary>
+    /// <summary>Simular um pedido sem paragens com a rota por recalcular pede uma só matriz (e não duas).</summary>
     [Fact]
     public async Task I112_59_SimularSemParagensComRotaPorRecalcular_UmaSoMatriz()
     {
@@ -461,7 +461,7 @@ public sealed class RotaGuardadaTests : IDisposable
     }
 
     /// <summary>
-    /// BE-38 c: «porto» é o mesmo local que «Porto» (RegraMesmoLocal): a edição não chama os mapas, mesmo com eles em
+    /// «porto» é o mesmo local que «Porto» (RegraMesmoLocal): a edição não chama os mapas, mesmo com eles em
     /// falha; o texto muda e as coordenadas, a rota e a duração ficam.
     /// </summary>
     [Fact]
@@ -484,7 +484,7 @@ public sealed class RotaGuardadaTests : IDisposable
     }
 
     /// <summary>
-    /// BE-38 d: uma viagem indisponibilizada com paragens fica com a rota por recalcular, e consultá-la não chama os
+    /// Uma viagem indisponibilizada com paragens fica com a rota por recalcular, e consultá-la não chama os
     /// mapas: a rota responde 422 com o motivo e os detalhes respondem 200 sem estimativa, com o motivo.
     /// </summary>
     [Fact]
@@ -518,7 +518,7 @@ public sealed class RotaGuardadaTests : IDisposable
     }
 
     /// <summary>
-    /// Matriz 15, L3.7 (R5): com a rota guardada e um pedido com paragens, a simulação faz uma só matriz (a rota com o
+    /// Com a rota guardada e um pedido com paragens, a simulação faz uma só matriz (a rota com o
     /// pedido) e nenhuma geocodificação: a rota atual é a guardada.
     /// </summary>
     [Fact]
@@ -531,7 +531,7 @@ public sealed class RotaGuardadaTests : IDisposable
     }
 
     /// <summary>
-    /// R5 (teste em falta da R4): se a rota com o pedido vier sem distância, a simulação responde 422 «Não foi possível
+    /// Se a rota com o pedido vier sem distância, a simulação responde 422 «Não foi possível
     /// calcular a rota.» em vez de calcular um custo com 0 km (o custo exige uma distância positiva).
     /// </summary>
     [Fact]
@@ -542,7 +542,7 @@ public sealed class RotaGuardadaTests : IDisposable
         RespostasDeErro.AssertErro(await SimularPedido(), 422, "Não foi possível calcular a rota.");
     }
 
-    /// <summary>Matriz 15, L3.20 (R5): rejeitar um pedido não chama os mapas e não mexe na rota guardada.</summary>
+    /// <summary>Rejeitar um pedido não chama os mapas e não mexe na rota guardada.</summary>
     [Fact]
     public async Task I112_92_RejeitarPedido_NaoChamaOsMapas()
     {
@@ -556,7 +556,7 @@ public sealed class RotaGuardadaTests : IDisposable
     }
 
     /// <summary>
-    /// Matriz 15, L3.5 (R5): um pedido em que só a recolha é um local novo geocodifica só esse ponto (1 pedido) e não
+    /// Um pedido em que só a recolha é um local novo geocodifica só esse ponto (1 pedido) e não
     /// calcula a rota (a rota só muda ao aceitar).
     /// </summary>
     [Fact]
@@ -574,7 +574,7 @@ public sealed class RotaGuardadaTests : IDisposable
     }
 
     /// <summary>
-    /// Matriz 15, L1.10 (R5, RF-F006-14): as notificações do pedido e da aceitação têm textos fixos, sem a recolha nem
+    /// RF-F006-14: as notificações do pedido e da aceitação têm textos fixos, sem a recolha nem
     /// o destino do passageiro (P-13: quem recebe a notificação pode não poder ver esses pontos).
     /// </summary>
     [Fact]

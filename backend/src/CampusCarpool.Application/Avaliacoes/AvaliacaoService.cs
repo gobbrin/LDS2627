@@ -87,15 +87,30 @@ public sealed class AvaliacaoService(IRepositorioAvaliacoes repositorio) : IAval
     }
 
     /// <inheritdoc />
+    public async Task<Resultado<ViagemEmComum>> ObterViagemEmComumAsync(Guid avaliadorId, Guid avaliadoId, CancellationToken ct)
+    {
+        // Ninguém se avalia a si próprio (RF-F007-03) e uma conta por confirmar não é pública: em ambos, 404.
+        if (avaliadorId == avaliadoId || !await repositorio.UtilizadorConfirmadoAsync(avaliadoId, ct))
+            return UtilizadorNaoEncontrado;
+
+        var viagemId = await repositorio.ObterViagemConcluidaEmComumAsync(avaliadorId, avaliadoId, ct);
+
+        if (viagemId is null)
+            return new Erro(TipoErro.NaoEncontrado, "Não há uma viagem concluída em comum com este utilizador.");
+
+        return new ViagemEmComum(viagemId.Value);
+    }
+
+    /// <inheritdoc />
     public async Task<Resultado<ResumoAvaliacoes>> ConsultarAsync(Guid utilizadorId, CancellationToken ct)
     {
-        // Uma conta por confirmar não é pública: 404, como no perfil público (BE-14).
+        // Uma conta por confirmar não é pública: 404, como no perfil público (I112).
         if (!await repositorio.UtilizadorConfirmadoAsync(utilizadorId, ct)) return UtilizadorNaoEncontrado;
 
-        // Só os valores recebidos: a resposta não leva a lista nem o autor de cada avaliação (BE-43, P-22).
+        // Só os valores recebidos: a resposta não leva a lista nem o autor de cada avaliação (I112, P-22).
         var recebidas = await repositorio.ListarClassificacoesAsync([utilizadorId], ct);
 
-        // RF-F007-08: média aritmética, arredondada a 1 casa (o arredondamento não está nos requisitos);
+        // RF-F007-08 (D-023): média aritmética com 1 casa decimal, metades arredondadas para cima;
         // calculada em cada consulta, por isso reflete logo qualquer criação ou alteração (RF-F007-09).
         var media = CalculadoraDeClassificacao.Media(recebidas.Select(x => x.Classificacao));
 

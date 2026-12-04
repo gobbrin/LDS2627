@@ -167,7 +167,8 @@ namespace CampusCarpool.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UtilizadorId");
+                    b.HasIndex("UtilizadorId", "Ordem")
+                        .IsUnique();
 
                     b.ToTable("LigacoesExternas", t =>
                         {

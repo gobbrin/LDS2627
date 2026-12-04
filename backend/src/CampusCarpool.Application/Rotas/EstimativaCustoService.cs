@@ -41,10 +41,7 @@ public sealed class EstimativaCustoService(IOptions<OpcoesCustos> opcoes)
 
         var custoTotal = distanciaKm * precoPorKm.Value;
 
-        var custoPorParticipante = CalculadoraDeCusto.Calcular(
-    distanciaKm,
-    precoPorKm.Value,
-    passageirosAceites);
+        var custoPorParticipante = CalculadoraDeCusto.Calcular(distanciaKm, precoPorKm.Value, passageirosAceites);
 
         return new ResultadoEstimativaCusto(
             distanciaKm,

@@ -70,6 +70,19 @@ public sealed class ConfiguracaoSegurancaTests
         Assert.False(config.GetSection("Email").Exists());
     }
 
+    /// <summary>
+    /// RC28-03: o appsettings.json versionado não traz ligação à BD (antes trazia uma LocalDB, que não existe em Linux
+    /// nem em Docker, e por isso a recusa do arranque sem ligação nunca acontecia). Como a <c>Jwt:Key</c>, a ligação
+    /// vem de User Secrets ou de variáveis de ambiente.
+    /// </summary>
+    [Fact]
+    public void I112_154_AppSettingsVersionado_NaoTemLigacaoABaseDeDados()
+    {
+        var config = LerAppSettingsVersionado();
+
+        Assert.True(string.IsNullOrEmpty(config.GetConnectionString("DefaultConnection")));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("chave-curta")]

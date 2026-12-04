@@ -11,7 +11,7 @@ namespace CampusCarpool.Tests.Integration;
 
 /// <summary>
 /// <c>POST /api/v1/viagens/{id}/simular-alteracao</c> pelo pipeline HTTP real (<see cref="AplicacaoReal"/>): JWT,
-/// validação do corpo, mapa de erros para <c>{ erro }</c> e serialização (WEB-01, MOB-01).
+/// validação do corpo, mapa de erros para <c>{ erro }</c> e serialização (I112).
 /// </summary>
 /// <remarks>A HERE é a <see cref="HereFalsa"/>, configurada, para provar que a simulação não a chama.</remarks>
 public sealed class SimularAlteracaoViagemHttpTests : IDisposable

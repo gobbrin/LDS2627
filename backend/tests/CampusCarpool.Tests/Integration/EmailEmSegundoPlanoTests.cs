@@ -9,7 +9,7 @@ using Xunit;
 namespace CampusCarpool.Tests.Integration;
 
 /// <summary>
-/// Email de confirmação em segundo plano (BE-12, I112): pedido HTTP → <see cref="FilaEmails"/> real →
+/// Email de confirmação em segundo plano (I112): pedido HTTP → <see cref="FilaEmails"/> real →
 /// <see cref="TrabalhadorEmails"/> real → serviço de email. E validação do email no reenvio (DEF-BE-045).
 /// </summary>
 /// <remarks>Os outros testes da <see cref="AplicacaoReal"/> usam a <see cref="FilaEmailsDireta"/>.</remarks>
@@ -17,7 +17,7 @@ public sealed class EmailEmSegundoPlanoTests
 {
     /// <summary>
     /// Serviço de email preso: o envio só acaba quando o teste o liberta (<see cref="Libertar"/>), e depois avisa
-    /// (<see cref="Enviado"/>). Assim o teste não depende de tempos fixos (R1).
+    /// (<see cref="Enviado"/>). Assim o teste não depende de tempos fixos.
     /// </summary>
     private sealed class EmailPreso : IServicoEmail
     {
@@ -35,7 +35,7 @@ public sealed class EmailEmSegundoPlanoTests
     /// <remarks>
     /// O email fica preso até o teste receber a resposta: se o registo esperasse pelo envio, a resposta nunca chegava e
     /// o teste falhava ao fim de <see cref="AplicacaoReal.EsperaMaxima"/>. Antes media-se o tempo (menos de 2 s), o que
-    /// falhava com a máquina carregada (R1).
+    /// falhava com a máquina carregada.
     /// </remarks>
     [Fact]
     public async Task I112_26_Registo_RespondeSemEsperarPeloEmailEOEmailSaiDepois()
@@ -65,6 +65,34 @@ public sealed class EmailEmSegundoPlanoTests
         email.Libertar.SetResult();
         string destino = await email.Enviado.Task.WaitAsync(AplicacaoReal.EsperaMaxima);
         Assert.Equal("lento@estg.ipp.pt", destino);
+    }
+
+    [Fact]
+    public async Task DEF_BE_046_ReenvioRespondeAntesDeOFornecedorTerminar()
+    {
+        var email = new EmailPreso();
+        using var app = new AplicacaoReal(services =>
+        {
+            services.RemoveAll<IServicoEmail>();
+            services.AddSingleton<IServicoEmail>(email);
+            services.RemoveAll<IFilaEmails>();
+            services.AddSingleton<IFilaEmails, FilaEmails>();
+        });
+        var pendente = app.CriarUtilizador("Conta pendente", confirmado: false);
+        using var cliente = app.CreateClient();
+        try
+        {
+            using var resposta = await cliente.PostAsJsonAsync(
+                    "/api/v1/autenticacao/reenviar-confirmacao", new { email = pendente.Email })
+                .WaitAsync(AplicacaoReal.EsperaMaxima);
+            Assert.Equal(HttpStatusCode.Accepted, resposta.StatusCode);
+            Assert.False(email.Enviado.Task.IsCompleted);
+        }
+        finally
+        {
+            email.Libertar.TrySetResult();
+        }
+        Assert.Equal(pendente.Email, await email.Enviado.Task.WaitAsync(AplicacaoReal.EsperaMaxima));
     }
 
     /// <summary>DEF-BE-045: um texto que não é email dá 400 com <c>erro</c>; antes dava 202.</summary>

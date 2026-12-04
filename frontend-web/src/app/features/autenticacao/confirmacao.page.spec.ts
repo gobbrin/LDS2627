@@ -108,6 +108,25 @@ describe('I070 — confirmação da conta', () => {
         expect(raiz.querySelector('a[href="/reenviar-confirmacao"]')).not.toBeNull();
       });
     }
+
+    it('RC21-10: com sessão aberta, explica porquê em vez de oferecer o reenvio e a entrada', async () => {
+      TestBed.inject(SessaoService).iniciar({
+        accessToken: `a.${btoa(JSON.stringify({ sub: 'aluno-1', exp: Math.floor(Date.now() / 1000) + 3600 }))}.c`,
+        expiresIn: 3600,
+      });
+      const { harness, raiz } = await abrir();
+      http
+        .expectOne(urlConfirmar)
+        .flush(
+          { erro: 'Esta ligação expirou. Pede uma nova ligação de confirmação.' },
+          { status: 400, statusText: 'Erro' },
+        );
+      harness.detectChanges();
+      expect(raiz.querySelector('a[href="/reenviar-confirmacao"]')).toBeNull();
+      expect(raiz.querySelector('a[href="/entrar"]')).toBeNull();
+      expect(raiz.textContent).toContain('Tens uma sessão aberta');
+      expect(raiz.querySelector('a[href="/inicio"]')).not.toBeNull();
+    });
   });
 
   describe('falha temporária', () => {

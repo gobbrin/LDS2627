@@ -246,7 +246,7 @@ public sealed class AvaliacaoServiceTests
         var jsonConsulta = System.Text.Json.JsonSerializer.Serialize(resumo);
         Assert.DoesNotContain(_condutor.ToString(), jsonCriacao, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(_condutor.ToString(), jsonConsulta, StringComparison.OrdinalIgnoreCase);
-        // BE-43: só a média e o contador.
+        // Só a média e o contador.
         Assert.Equal(5m, resumo.ClassificacaoMedia);
         Assert.Equal(1, resumo.TotalAvaliacoes);
     }
@@ -306,6 +306,34 @@ public sealed class AvaliacaoServiceTests
         Assert.Equal("Não foi possível alterar a avaliação.", resultado.Erro?.Mensagem);
     }
 
+    /// <summary>RC27-D1: com uma viagem concluída em comum, o serviço devolve o id dela para o perfil poder criar a avaliação.</summary>
+    [Fact]
+    public async Task I112_142_ViagemEmComum_ComViagemConcluida_DevolveOId()
+    {
+        var servico = CriarServico();
+
+        var resultado = await servico.ObterViagemEmComumAsync(_passageiroA, _condutor, CancellationToken.None);
+
+        Assert.Equal(_viagemId, resultado.Valor.ViagemId);
+    }
+
+    /// <summary>RC27-D1: o próprio, uma conta por confirmar e quem não viajou com o avaliado recebem 404 com a mensagem certa.</summary>
+    [Fact]
+    public async Task I112_143_ViagemEmComum_ProprioPorConfirmarOuSemViagem_NaoEncontrado()
+    {
+        var servico = CriarServico(EstadoViagem.Ativa);
+        var porConfirmar = Guid.NewGuid();
+
+        var proprio = await servico.ObterViagemEmComumAsync(_condutor, _condutor, CancellationToken.None);
+        var contaPorConfirmar = await servico.ObterViagemEmComumAsync(_condutor, porConfirmar, CancellationToken.None);
+        var semViagem = await servico.ObterViagemEmComumAsync(_passageiroA, _condutor, CancellationToken.None);
+
+        Assert.Equal("Utilizador não encontrado.", proprio.Erro?.Mensagem);
+        Assert.Equal("Utilizador não encontrado.", contaPorConfirmar.Erro?.Mensagem);
+        Assert.Equal(TipoErro.NaoEncontrado, semViagem.Erro?.Tipo);
+        Assert.Equal("Não há uma viagem concluída em comum com este utilizador.", semViagem.Erro?.Mensagem);
+    }
+
     private sealed class RepositorioEmMemoria : IRepositorioAvaliacoes
     {
         public Dictionary<Guid, Viagem> Viagens { get; } = new();
@@ -320,6 +348,13 @@ public sealed class AvaliacaoServiceTests
             Task.FromResult(Utilizadores.Contains(id));
         public Task<bool> ParticipacaoAceiteAsync(Guid viagemId, Guid passageiroId, CancellationToken ct) =>
             Task.FromResult(Aceites.Contains((viagemId, passageiroId)));
+        public Task<Guid?> ObterViagemConcluidaEmComumAsync(Guid utilizadorA, Guid utilizadorB, CancellationToken ct) =>
+            Task.FromResult(Viagens.Values
+                .Where(v => v.EstaConcluida && Participou(v, utilizadorA) && Participou(v, utilizadorB))
+                .Select(v => (Guid?)v.Id)
+                .FirstOrDefault());
+        private bool Participou(Viagem viagem, Guid utilizadorId) =>
+            viagem.CondutorId == utilizadorId || Aceites.Contains((viagem.Id, utilizadorId));
         public Task<Avaliacao?> ObterPorParAsync(Guid avaliadorId, Guid avaliadoId, CancellationToken ct) =>
             Task.FromResult(Avaliacoes.FirstOrDefault(a => a.AvaliadorId == avaliadorId && a.AvaliadoId == avaliadoId));
         public Task<bool> GuardarAsync(Avaliacao avaliacao, CancellationToken ct)

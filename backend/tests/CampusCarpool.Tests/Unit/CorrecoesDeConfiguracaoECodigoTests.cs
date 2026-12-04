@@ -13,8 +13,8 @@ using Xunit;
 namespace CampusCarpool.Tests.Unit;
 
 /// <summary>
-/// Testes das correções da I112 que não mudam uma resposta da API: regras da análise estática (BE-19), código e
-/// configuração retirados (BE-21, BE-22, BE-23, BE-43) e a verificação de conta confirmada só no login (BE-24).
+/// Testes das correções da I112 que não mudam uma resposta da API: regras da análise estática (I112), código e
+/// configuração retirados (I112) e a verificação de conta confirmada só no login (I112).
 /// Cada teste falha se alguém voltar a pôr o que foi retirado ou tirar a regra que foi posta.
 /// </summary>
 public sealed partial class CorrecoesDeConfiguracaoECodigoTests
@@ -61,7 +61,7 @@ public sealed partial class CorrecoesDeConfiguracaoECodigoTests
     }
 
     /// <summary>
-    /// BE-19: o código de produção (<c>[src/**.cs]</c>) tem as regras de complexidade (CA1502, limite 15 ou menos),
+    /// O código de produção (<c>[src/**.cs]</c>) tem as regras de complexidade (CA1502, limite 15 ou menos),
     /// manutenção (CA1505), acoplamento (CA1506, só aviso) e código morto (IDE0051, IDE0052, IDE0060), e o ficheiro dos
     /// limites entra na análise.
     /// </summary>
@@ -86,8 +86,8 @@ public sealed partial class CorrecoesDeConfiguracaoECodigoTests
     }
 
     /// <summary>
-    /// BE-21 e BE-43: os métodos de repositório sem uso foram retirados (<c>ListarPorPassageiroAsync</c> das
-    /// participações; <c>ListarRecebidasAsync</c> das avaliações, que só servia a lista que BE-43 tirou da resposta).
+    /// Os métodos de repositório sem uso foram retirados (<c>ListarPorPassageiroAsync</c> das
+    /// participações; <c>ListarRecebidasAsync</c> das avaliações, que só servia a lista que a I112 tirou da resposta).
     /// </summary>
     [Theory]
     [InlineData(typeof(IRepositorioParticipacoes), "ListarPorPassageiroAsync")]
@@ -98,7 +98,7 @@ public sealed partial class CorrecoesDeConfiguracaoECodigoTests
     }
 
     /// <summary>
-    /// BE-22 e BE-23 (DEF-BE-050/051): <c>Mensagem.ViagemId</c> e <c>Aviso.CondutorId</c> não existem na classe nem no
+    /// I112 (DEF-BE-050/051): <c>Mensagem.ViagemId</c> e <c>Aviso.CondutorId</c> não existem na classe nem no
     /// modelo da base de dados, e <c>Maps:Provider</c>/<c>Maps:BaseUrl</c>, que não tinham efeito, saíram da configuração.
     /// </summary>
     [Fact]
@@ -120,7 +120,7 @@ public sealed partial class CorrecoesDeConfiguracaoECodigoTests
     }
 
     /// <summary>
-    /// BE-24: a conta por confirmar é barrada no login (403), por isso nenhum serviço precisa de a verificar outra vez.
+    /// A conta por confirmar é barrada no login (403), por isso nenhum serviço precisa de a verificar outra vez.
     /// Sem sessão, criar uma viagem dá 401; com a conta confirmada, o mesmo pedido cria a viagem.
     /// </summary>
     [Fact]

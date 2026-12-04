@@ -3,10 +3,12 @@ package pt.ipca.g15.campuscarpool
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -82,10 +84,27 @@ class NavegacaoTest {
         assertEquals("Porto", c.api.dadosViagemEnviados?.destino)
     }
 
+    // D1 (71): o aviso de sucesso da ação anterior não pode ficar ao lado de um erro novo.
+    @Test fun novaTentativaApagaOAvisoDeSucessoAnterior() {
+        val c = cenario(sessao())
+        esperar("As minhas viagens")
+        clicar("As minhas viagens")
+        esperar("Barcelos → Braga")
+        compose.onNodeWithContentDescription("Gerir viagem de Barcelos para Braga")
+            .performScrollTo().performClick()
+        esperar("Guardar alterações")
+        compose.onNodeWithTag("viagem-guardar").performScrollTo().performClick()
+        esperar("Viagem atualizada.")
+        c.api.alterarViagemResposta = erroDaApi(502, "Serviço de mapas indisponível.")
+        compose.onNodeWithTag("viagem-guardar").performScrollTo().performClick()
+        esperar("Serviço de mapas indisponível.")
+        compose.onNodeWithText("Viagem atualizada.").assertDoesNotExist()
+    }
+
     @Test fun visitanteEntraConsultaPerfilETermina() {
         val c = cenario()
         entrar()
-        clicar("Perfil")
+        compose.onNodeWithTag("nav-perfil").assertIsDisplayed().performClick()
         esperar("Ana")
         clicar("Voltar")
         clicar("Terminar sessão")
@@ -208,7 +227,7 @@ class NavegacaoTest {
     @Test fun edicaoGuardadaVoltaAoPerfilEAvisa() {
         val c = cenario(sessao())
         esperar("Perfil")
-        clicar("Perfil")
+        compose.onNodeWithTag("nav-perfil").assertIsDisplayed().performClick()
         esperar("Editar perfil")
         clicar("Editar perfil")
         compose.waitUntil(5_000) {
@@ -224,7 +243,7 @@ class NavegacaoTest {
     @Test fun meuPerfilPublicoAbreSemEmail() {
         cenario(sessao())
         esperar("Perfil")
-        clicar("Perfil")
+        compose.onNodeWithTag("nav-perfil").assertIsDisplayed().performClick()
         esperar("Ver o meu perfil público")
         clicar("Ver o meu perfil público")
         esperar("Rui")

@@ -24,7 +24,19 @@ public sealed class PreparacaoDePedido(IRepositorioParticipacoes repositorioPart
     /// <summary>Mensagem do 409 de um pedido repetido (RF-F004-06); também usada ao gravar, se a BD recusar o segundo.</summary>
     public const string MensagemPedidoRepetido = "Já existe um pedido ou participação ativa nesta viagem.";
 
-    // Uma mensagem por regra dos pontos do pedido (BE-15).
+    /// <summary>
+    /// Mensagem do 409 de uma viagem indisponibilizada ou concluída (RC24-D2); também usada ao gravar o pedido e ao
+    /// aceitar, se a viagem deixou de estar ativa entretanto.
+    /// </summary>
+    public const string MensagemViagemNaoAtiva = "A viagem já não está ativa.";
+
+    /// <summary>
+    /// Mensagem do 409 de uma viagem que já partiu (RC24-D2); também usada ao gravar o pedido, se a hora de partida
+    /// passou enquanto se esperava pelos mapas (RC24-17).
+    /// </summary>
+    public const string MensagemViagemJaPartiu = "A viagem já partiu.";
+
+    // Uma mensagem por regra dos pontos do pedido (I112).
     private static readonly Erro RecolhaIgualAoDestino = new(TipoErro.DadosInvalidos, "A recolha e o destino não podem ser o mesmo local.");
     private static readonly Erro RecolhaNoDestinoDaViagem = new(TipoErro.DadosInvalidos, "A recolha não pode ser o destino da viagem.");
     private static readonly Erro DestinoNaOrigemDaViagem = new(TipoErro.DadosInvalidos, "O destino não pode ser a origem da viagem.");
@@ -61,7 +73,7 @@ public sealed class PreparacaoDePedido(IRepositorioParticipacoes repositorioPart
     /// Verifica a viagem e os pontos e devolve o pedido pronto a gravar, ainda fora da base de dados.
     /// </summary>
     /// <remarks>
-    /// Passos, por ordem (BE-05): (1) a viagem aceita um pedido deste passageiro; (2) mesmo local pelo texto, sem
+    /// Passos, por ordem (I112): (1) a viagem aceita um pedido deste passageiro; (2) mesmo local pelo texto, sem
     /// mapas; (3) coordenadas dos pontos novos; (4) mesmo local pelas coordenadas; (5) criar o pedido em memória.
     /// O texto dos pontos já foi validado com <see cref="ValidarTextoDosPontos"/>.
     /// </remarks>
@@ -71,8 +83,8 @@ public sealed class PreparacaoDePedido(IRepositorioParticipacoes repositorioPart
     /// <param name="destino">Ponto de destino, ou <c>null</c> para o destino da viagem.</param>
     /// <param name="ct">Cancelamento.</param>
     /// <returns>
-    /// O pedido Pendente, por gravar; ou o erro: 400 mesmo local, 409 viagem indisponível, própria viagem, pedido
-    /// repetido ou sem lugares, 422 ponto não encontrado, 502, 503 ou 504.
+    /// O pedido Pendente, por gravar; ou o erro: 400 mesmo local, 409 viagem não ativa ou já partida, própria viagem,
+    /// pedido repetido ou sem lugares, 422 ponto não encontrado, 502, 503 ou 504.
     /// </returns>
     public async Task<Resultado<Participacao>> PrepararAsync(
         Viagem viagem,
@@ -119,8 +131,12 @@ public sealed class PreparacaoDePedido(IRepositorioParticipacoes repositorioPart
     /// <returns>O erro da primeira regra que falha; <c>null</c> se a viagem aceitar o pedido.</returns>
     private async Task<Erro?> ValidarViagemParaPedidoAsync(Viagem viagem, Guid passageiroId, CancellationToken ct)
     {
-        if (!viagem.PorPartir(DateTime.UtcNow))
-            return new Erro(TipoErro.Conflito, "Viagem indisponível.");
+        // RC24-D2: as duas causas de uma viagem que já não aceita pedidos têm mensagens próprias (UC-F004-01 E1).
+        if (!viagem.EstaAtiva)
+            return new Erro(TipoErro.Conflito, MensagemViagemNaoAtiva);
+
+        if (viagem.PartidaEm <= DateTime.UtcNow)
+            return new Erro(TipoErro.Conflito, MensagemViagemJaPartiu);
 
         if (viagem.CondutorId == passageiroId)
             return new Erro(TipoErro.Conflito, "Não podes pedir participação na tua própria viagem.");
@@ -128,7 +144,7 @@ public sealed class PreparacaoDePedido(IRepositorioParticipacoes repositorioPart
         if (await repositorioParticipacoes.ExisteAtivaAsync(viagem.Id, passageiroId, ct))
             return new Erro(TipoErro.Conflito, MensagemPedidoRepetido);
 
-        // Só as participações aceites ocupam lugares; a regra é a da viagem (BE-16).
+        // Só as participações aceites ocupam lugares; a regra é a da viagem (I112).
         if (!viagem.TemLugarLivre)
             return new Erro(TipoErro.Conflito, "Não existem lugares disponíveis nesta viagem.");
 
@@ -192,7 +208,7 @@ public sealed class PreparacaoDePedido(IRepositorioParticipacoes repositorioPart
     /// </summary>
     /// <remarks>
     /// Um ponto com o mesmo texto que a origem ou o destino da viagem usa as coordenadas já guardadas. Só um ponto novo
-    /// chama o Serviço de Mapas: sem pontos novos, o pedido não depende dele (P-19, BE-03). A geocodificação passa pela
+    /// chama o Serviço de Mapas: sem pontos novos, o pedido não depende dele (P-19, I112). A geocodificação passa pela
     /// memória de 10 minutos do <c>ServicoMapasComReserva</c> (D-3): simular e pedir logo a seguir geocodifica uma vez.
     /// </remarks>
     /// <returns>As coordenadas, ou o erro dos mapas (422 ponto não encontrado, 502, 503, 504).</returns>

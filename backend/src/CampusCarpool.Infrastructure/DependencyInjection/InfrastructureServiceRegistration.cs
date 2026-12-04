@@ -65,7 +65,7 @@ public static class InfrastructureServiceRegistration
         services.AddMemoryCache(opcoes => opcoes.SizeLimit = 2000);
 
         // Serviço de Mapas (D-5): HERE como principal e OpenRouteService como reserva. Cada um tem o seu HttpClient;
-        // o timeout aplica-se a cada pedido e o limite de 10 s da operação inteira (P-19) está na ChamadaMapas (BE-11).
+        // o timeout aplica-se a cada pedido e o limite de 10 s da operação inteira (P-19) está na ChamadaMapas (I112).
         // A HERE tem 5 s por omissão, para sobrar tempo para a reserva dentro dos 10 s.
         services.AddHttpClient<ServicoMapasHere>((sp, client) =>
         {
@@ -114,7 +114,7 @@ public static class InfrastructureServiceRegistration
         // Trabalhador que processa a fila em segundo plano (I047).
         services.AddHostedService<TrabalhadorNotificacoesPush>();
 
-        // Emails de confirmação em segundo plano (I112, BE-12): o registo e o reenvio não esperam pelo Brevo.
+        // Emails de confirmação em segundo plano (I112): o registo e o reenvio não esperam pelo Brevo.
         services.AddSingleton<IFilaEmails, FilaEmails>();
         services.AddHostedService<TrabalhadorEmails>();
 

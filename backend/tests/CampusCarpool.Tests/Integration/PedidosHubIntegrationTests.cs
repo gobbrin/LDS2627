@@ -157,6 +157,7 @@ public sealed class PedidosHubIntegrationTests
             INotificadorPedidosTempoReal,
             NotificadorPedidosSignalR>();
         builder.Services.AddSingleton<LigacoesPorSessao>();
+        builder.Services.AddSingleton<CampusCarpool.Application.Identidade.IAutenticacaoService, AutenticacaoSoRevogacaoFalsa>();
 
         var app = builder.Build();
 

@@ -4,8 +4,8 @@ namespace CampusCarpool.Application.Comum;
 /// Regras das listas paginadas (critério «produto minimamente viável»: nenhuma lista cresce sem limite).
 /// </summary>
 /// <remarks>
-/// Os controllers validam a página e o tamanho com <see cref="Validar"/> antes de chamar o serviço (BE-41): os serviços
-/// recebem valores já válidos. Convenção para as listas com páginas numeradas (BE-34, D-4): parâmetros <c>pagina</c>
+/// Os controllers validam a página e o tamanho com <see cref="Validar"/> antes de chamar o serviço (I112): os serviços
+/// recebem valores já válidos. Convenção para as listas com páginas numeradas (I112, D-4): parâmetros <c>pagina</c>
 /// (a contar de 1) e <c>tamanho</c>, e a resposta traz <c>total</c>, <c>pagina</c> e <c>tamanho</c>. A conversa usa
 /// cursor (<c>antesDe</c>) e só valida o tamanho (<see cref="ValidarTamanho"/>).
 /// </remarks>

@@ -1,0 +1,3 @@
+# Anfitrião de teste em C#: o mesmo recuo de 4 espaços do backend (a .editorconfig do frontend usa 2).
+[*.cs]
+indent_size = 4

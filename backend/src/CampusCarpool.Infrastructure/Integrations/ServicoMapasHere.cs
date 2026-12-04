@@ -15,7 +15,7 @@ namespace CampusCarpool.Infrastructure.Integrations;
 /// <para>Configuração: <c>Here:ApiKey</c> (User Secrets ou a variável <c>Here__ApiKey</c>; nunca no repositório) e
 /// <c>Here:TimeoutSeconds</c> (5 por omissão, no <c>HttpClient</c>): mais curto que o limite de 10 s da operação, para
 /// sobrar tempo para a reserva (OpenRouteService) se a HERE não responder.</para>
-/// <para>APIs (documentação oficial em <c>docs/.local-context/9-m4/16-here-ferramentas.md</c>):</para>
+/// <para>APIs (documentação oficial da HERE, em developer.here.com):</para>
 /// <list type="bullet">
 /// <item>Geocodificação: <c>GET geocode.search.hereapi.com/v1/geocode?q=…&amp;limit=1&amp;in=countryCode:PRT</c>;
 /// lê <c>items[0].position.lat/lng</c>.</item>

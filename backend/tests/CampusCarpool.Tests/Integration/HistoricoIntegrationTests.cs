@@ -1,4 +1,5 @@
 
+using CampusCarpool.Application.Historico;
 using CampusCarpool.Domain.Entities;
 using CampusCarpool.Domain.Enums;
 using CampusCarpool.Infrastructure.Persistence;
@@ -554,7 +555,7 @@ public sealed class HistoricoIntegrationTests
 
 
     /// <summary>
-    /// BE-27, DEF-BE-024, RF-F009-05: o passageiro aceite que cancela depois continua a ver no histórico os avisos da
+    /// DEF-BE-024, RF-F009-05: o passageiro aceite que cancela depois continua a ver no histórico os avisos da
     /// viagem, tal como continua a ver a viagem no separador Viagens.
     /// </summary>
     [Fact]
@@ -602,4 +603,79 @@ public sealed class HistoricoIntegrationTests
         Assert.Equal("Partida adiada 10 minutos", Assert.Single(historico.Avisos).Conteudo);
         Assert.Single(historico.ViagensComoPassageiro);
     }
+
+    /// <summary>
+    /// RC27-16 / RF-F009-06: cada lista tem a sua ordem. Viagens (como condutor e como passageiro) pela partida, da
+    /// mais recente para a mais antiga; pedidos, notificações e avisos pela data de criação. As datas de criação vão
+    /// pela ordem contrária à das partidas, para trocar uma ordem pela outra fazer o teste falhar.
+    /// </summary>
+    [Fact]
+    public async Task I112_151_CadaListaDoHistorico_TemASuaOrdem()
+    {
+        using var fixture = new Fixture();
+        var agora = DateTime.UtcNow;
+        var condutor = new Utilizador { Nome = "Condutor", Email = "ordem.condutor@estg.ipp.pt" };
+        var passageiro = new Utilizador { Nome = "Passageiro", Email = "ordem.passageiro@estg.ipp.pt" };
+        fixture.Db.Utilizadores.AddRange(condutor, passageiro);
+
+        // Partidas: a viagem 2 é a mais recente e a 1 a mais antiga. Pedidos: o da viagem 1 é o mais recente.
+        Viagem v1 = ViagemConcluida(condutor.Id, "Viagem 1", agora.AddDays(-10));
+        Viagem v2 = ViagemConcluida(condutor.Id, "Viagem 2", agora.AddDays(-1));
+        Viagem v3 = ViagemConcluida(condutor.Id, "Viagem 3", agora.AddDays(-5));
+        fixture.Db.Viagens.AddRange(v1, v2, v3);
+
+        Participacao p1 = Aceite(v1, passageiro.Id, agora.AddHours(-1));
+        Participacao p2 = Aceite(v2, passageiro.Id, agora.AddHours(-3));
+        Participacao p3 = Aceite(v3, passageiro.Id, agora.AddHours(-2));
+        fixture.Db.Participacoes.AddRange(p1, p2, p3);
+
+        fixture.Db.Notificacoes.AddRange(
+            new Notificacao { UtilizadorId = passageiro.Id, Conteudo = "Segunda", CriadaEm = agora.AddMinutes(-30) },
+            new Notificacao { UtilizadorId = passageiro.Id, Conteudo = "Primeira", CriadaEm = agora.AddMinutes(-10) },
+            new Notificacao { UtilizadorId = passageiro.Id, Conteudo = "Terceira", CriadaEm = agora.AddMinutes(-50) });
+        fixture.Db.Avisos.AddRange(
+            new Aviso { ViagemId = v2.Id, Conteudo = "Aviso antigo", CriadoEm = agora.AddMinutes(-20) },
+            new Aviso { ViagemId = v1.Id, Conteudo = "Aviso novo", CriadoEm = agora.AddMinutes(-1) });
+        await fixture.Db.SaveChangesAsync();
+
+        var service = ServicosDeTeste.CriarHistorico(fixture.Db);
+        var doPassageiro = await service.ConsultarAsync(passageiro.Id, 1, 100, CancellationToken.None);
+        var doCondutor = await service.ConsultarAsync(condutor.Id, 1, 100, CancellationToken.None);
+
+        Assert.Equal([v2.Id, v3.Id, v1.Id], doCondutor.ViagensComoCondutor.Select(v => v.Id));
+        Assert.Equal([v2.Id, v3.Id, v1.Id], doPassageiro.ViagensComoPassageiro.Select(v => v.Id));
+        Assert.Equal([p1.Id, p3.Id, p2.Id], doPassageiro.PedidosEfetuados.Select(p => p.Id));
+        Assert.Equal([p1.Id, p3.Id, p2.Id], doCondutor.PedidosRecebidos.Select(p => p.Id));
+        Assert.Equal(["Primeira", "Segunda", "Terceira"], doPassageiro.Notificacoes.Select(n => n.Conteudo));
+        Assert.Equal(["Aviso novo", "Aviso antigo"], doPassageiro.Avisos.Select(a => a.Conteudo));
+        Assert.Equal(["Aviso novo", "Aviso antigo"], doCondutor.Avisos.Select(a => a.Conteudo));
+        Assert.Equal(new TotaisHistorico(0, 3, 3, 0, 3, 2), doPassageiro.Totais);
+        Assert.Equal(new TotaisHistorico(3, 0, 0, 3, 0, 2), doCondutor.Totais);
+    }
+
+    // Viagem concluída do condutor, com a partida indicada (RC27-16).
+    private static Viagem ViagemConcluida(Guid condutorId, string destino, DateTime partidaEm) => new()
+    {
+        DestinoLatitude = 41.55m,
+        CondutorId = condutorId,
+        Origem = "Porto",
+        Destino = destino,
+        PartidaEm = partidaEm,
+        Estado = EstadoViagem.Concluida,
+        LugaresOferecidos = 3,
+        LugaresDisponiveis = 2
+    };
+
+    // Participação aceite do passageiro na viagem, pedida na data indicada (RC27-16).
+    private static Participacao Aceite(Viagem viagem, Guid passageiroId, DateTime criadoEm) => new()
+    {
+        Destino = viagem.Destino,
+        DestinoLatitude = viagem.DestinoLatitude,
+        DestinoLongitude = viagem.DestinoLongitude,
+        ViagemId = viagem.Id,
+        PassageiroId = passageiroId,
+        Estado = EstadoParticipacao.Aceite,
+        CriadoEm = criadoEm,
+        AceiteEm = criadoEm.AddMinutes(5)
+    };
 }

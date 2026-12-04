@@ -14,7 +14,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import pt.ipca.g15.campuscarpool.data.remote.ApiFactory
+import pt.ipca.g15.campuscarpool.data.remote.ErrosApi
 import pt.ipca.g15.campuscarpool.data.repository.AutenticacaoRepository
 import pt.ipca.g15.campuscarpool.data.repository.PerfilRepository
 import pt.ipca.g15.campuscarpool.data.session.SessaoManager
@@ -167,7 +167,7 @@ class ContratoF001Test {
         val base = server.url("/api/v1/")
         sessao = SessaoManager(Memoria(), base.toString(), scope) { 0 }
         sessao.iniciar(TokenAcesso(token(), 3600))
-        val api = ApiFactory.criar(base, sessao)
+        val api = apiDeTeste(base, sessao)
         auth = AutenticacaoRepository(api, sessao)
         perfis = PerfilRepository(api)
     }
@@ -187,10 +187,11 @@ class ContratoF001Test {
         val pedido = server.takeRequest()
         assertEquals("/api/v1/autenticacao/registo", pedido.path)
         assertNull(pedido.getHeader("Authorization"))
-        val corpo = pedido.body.readUtf8()
-        assertTrue(corpo, corpo.contains("\"nome\":\"Ana\""))
-        assertTrue(corpo, corpo.contains("\"email\":\"ana@ipca.pt\""))
-        assertTrue(corpo, corpo.contains("\"password\":\"Segredo123\""))
+        // RC21-19: o corpo exato, aparado e sem a confirmação da palavra-passe.
+        assertEquals(
+            "{\"nome\":\"Ana\",\"email\":\"ana@ipca.pt\",\"password\":\"Segredo123\"}",
+            pedido.body.readUtf8()
+        )
     }
 
     @Test fun errosDoRegistoGuardamAOrigem() = runBlocking {
@@ -198,12 +199,11 @@ class ContratoF001Test {
         val conflito = auth.registar("Ana", "a@ipca.pt", "Segredo123") as Resultado.Falha
         assertEquals(409, conflito.status)
         assertEquals("Email já registado.", conflito.mensagem)
-        assertTrue(conflito.daApi)
 
         resposta(503, "<html>indisponível</html>")
         val infraestrutura = auth.registar("Ana", "a@ipca.pt", "Segredo123") as Resultado.Falha
         assertEquals(503, infraestrutura.status)
-        assertFalse(infraestrutura.daApi)
+        assertEquals(ErrosApi.mensagemGenerica(503), infraestrutura.mensagem)
     }
 
     @Test fun confirmarEReenviar() = runBlocking {

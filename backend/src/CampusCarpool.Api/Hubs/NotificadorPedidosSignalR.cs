@@ -48,6 +48,8 @@ public sealed class NotificadorPedidosSignalR(
             ct);
     }
 
+    // Envia o evento com o ID do pedido a todas as ligações do destinatário (RF-F006-09 e RF-F006-15).
+    // Uma falha só fica no log (aviso); a operação já gravada não é desfeita.
     private async Task EnviarEventoAsync(Guid destinatarioId, Guid pedidoId, string nomeEvento, CancellationToken ct)
     {
         try

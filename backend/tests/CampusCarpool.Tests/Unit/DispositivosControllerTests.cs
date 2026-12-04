@@ -68,7 +68,7 @@ public sealed class DispositivosControllerTests
             }
             : Array.Empty<Claim>();
 
-        var controller = new DispositivosController(new DispositivoService(repositorio))
+        var controller = new DispositivosController(new DispositivoService(repositorio, new UnidadeDeTrabalhoFalsa()))
         {
             ControllerContext = new ControllerContext
             {

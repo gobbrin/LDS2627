@@ -114,6 +114,36 @@ public sealed class I052ParticipacaoServiceTests
         Assert.Equal(EstadoParticipacao.Cancelada, pedido.Estado);
         Assert.Equal(2, viagem.LugaresDisponiveis);
         Assert.Equal(1, trabalho.Confirmacoes);
+        // RC26-13 / P-21 (critério de RF-F006-02): cancelar um pedido pendente não notifica ninguém.
+        Assert.Empty(notificacoes.Enviadas);
+    }
+
+    /// <summary>
+    /// RC24-17 / RF-F004-01: a hora de partida passa enquanto o pedido espera pela geocodificação. O falso dos mapas
+    /// faz a viagem partir durante a chamada (como o relógio faria) e o pedido é recusado sem ser gravado.
+    /// </summary>
+    [Fact]
+    public async Task I112_148_PartidaAtravessadaDuranteAGeocodificacao_Recusa409SemGravar()
+    {
+        var (_, viagem, _) = Preparar();
+        viagem.Origem = "Porto";
+        viagem.Destino = "Braga";
+        var mapas = new MapasFalsos
+        {
+            AntesDeGeocodificar = () => viagem.PartidaEm = DateTime.UtcNow.AddSeconds(-1),
+        };
+        var servico = new ParticipacaoService(participacoes, viagens, trabalho, notificacoes,
+            new CampusCarpool.Tests.NotificadorPedidosFalso(),
+            new CampusCarpool.Tests.RotaViagemFalsa(),
+            mapas.CriarServico());
+
+        var resultado = await servico.CriarPedidoAsync(viagem.Id, Guid.NewGuid(), "Maia", null, default);
+
+        Assert.Equal(1, mapas.ChamadasGeocodificacao);
+        Assert.Equal(TipoErro.Conflito, resultado.Erro?.Tipo);
+        Assert.Equal("A viagem já partiu.", resultado.Erro?.Mensagem);
+        // O falso de AdicionarPedidoAsync lança exceção: chegar a gravar faria o teste falhar antes daqui.
+        Assert.Empty(notificacoes.Enviadas);
     }
 
     [Fact]
@@ -130,6 +160,7 @@ public sealed class I052ParticipacaoServiceTests
         public Task<Participacao?> ObterPorIdAsync(Guid id, CancellationToken ct) => Task.FromResult(Item?.Id == id ? Item : null);
         public Task<IReadOnlyList<Participacao>> ListarPorViagemAsync(Guid id, EstadoParticipacao? estado, CancellationToken ct) => Task.FromResult<IReadOnlyList<Participacao>>(Item is not null && Item.ViagemId == id && (estado is null || Item.Estado == estado) ? new[] { Item } : Array.Empty<Participacao>());
         public Task<bool> ExisteAtivaAsync(Guid viagemId, Guid passageiroId, CancellationToken ct) => Task.FromResult(false);
+        public Task<Participacao?> ObterAtivaAsync(Guid viagemId, Guid passageiroId, CancellationToken ct) => throw new NotSupportedException();
         public Task<bool> ExistePedidoAsync(Guid viagemId, Guid passageiroId, CancellationToken ct) => Task.FromResult(false);
         public Task<bool> ExisteAceiteAsync(Guid viagemId, Guid passageiroId, CancellationToken ct) => Task.FromResult(false);
         public Task<IReadOnlyList<Participacao>> ListarPendentesParaAlterarAsync(Guid id, CancellationToken ct) => Task.FromResult<IReadOnlyList<Participacao>>(Array.Empty<Participacao>());

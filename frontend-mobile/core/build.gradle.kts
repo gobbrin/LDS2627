@@ -4,6 +4,8 @@ plugins {
     kotlin("jvm")
     jacoco
     id("org.jlleitschuh.gradle.ktlint")
+    // I094: o Android lint também analisa este módulo Kotlin puro (vem com o plugin Android).
+    id("com.android.lint")
 }
 kotlin {
     jvmToolchain(21)
@@ -47,5 +49,14 @@ tasks.jacocoTestCoverageVerification {
     }
 }
 tasks.check { dependsOn(tasks.jacocoTestCoverageVerification) }
+
+// Mesmas regras do app: qualquer aviso do lint faz falhar a compilação.
+lint {
+    abortOnError = true
+    warningsAsErrors = true
+    // Dependem da data e da rede: uma versão nova publicada lá fora partiria a pipeline
+    // sem qualquer alteração no projeto. As versões são fixas neste ficheiro.
+    disable += setOf("GradleDependency", "NewerVersionAvailable")
+}
 
 ktlint { version.set("1.5.0") }

@@ -2,9 +2,10 @@ namespace CampusCarpool.Api.Configuration;
 
 /// <summary>Origens que podem chamar a API a partir do browser (DC-45, RNF-COM-01).</summary>
 /// <remarks>
-/// A lista vem de <c>Cors:Origens</c>; vazia, nenhum browser noutra origem chama a API. As credenciais têm de ficar
-/// autorizadas porque o cliente SignalR do browser as pede na negociação com o hub, e por isso não se aceita <c>*</c>.
-/// O cliente Android não usa CORS.
+/// A lista vem de <c>Cors:Origens</c>; vazia, nenhum browser noutra origem chama a API. Não há credenciais do browser
+/// (cookies): o cliente envia o token no cabeçalho <c>Authorization</c> e o web liga ao hub por WebSocket sem
+/// negociação, com o bilhete no endereço; por isso não se autorizam credenciais (RC28-C1). O cliente Android não usa
+/// CORS.
 /// </remarks>
 public static class PoliticaCors
 {
@@ -19,6 +20,6 @@ public static class PoliticaCors
         var origens = configuration.GetSection(Seccao).Get<string[]>() ?? [];
 
         return services.AddCors(options => options.AddDefaultPolicy(politica =>
-            politica.WithOrigins(origens).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
+            politica.WithOrigins(origens).AllowAnyHeader().AllowAnyMethod()));
     }
 }

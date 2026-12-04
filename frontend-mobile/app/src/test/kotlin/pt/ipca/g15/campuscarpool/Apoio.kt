@@ -3,11 +3,13 @@ package pt.ipca.g15.campuscarpool
 import java.io.IOException
 import java.time.Instant
 import java.util.Base64
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import pt.ipca.g15.campuscarpool.data.remote.ApiService
+import pt.ipca.g15.campuscarpool.data.remote.RotaDaViagem
 import pt.ipca.g15.campuscarpool.data.repository.AutenticacaoRepository
 import pt.ipca.g15.campuscarpool.data.repository.PerfilRepository
 import pt.ipca.g15.campuscarpool.data.repository.ViagemRepository
@@ -19,8 +21,10 @@ import pt.ipca.g15.campuscarpool.domain.model.Credenciais
 import pt.ipca.g15.campuscarpool.domain.model.DadosViagem
 import pt.ipca.g15.campuscarpool.domain.model.DetalhesViagem
 import pt.ipca.g15.campuscarpool.domain.model.LigacaoPerfil
+import pt.ipca.g15.campuscarpool.domain.model.LocaisDaViagem
 import pt.ipca.g15.campuscarpool.domain.model.MensagemResposta
 import pt.ipca.g15.campuscarpool.domain.model.NovaLigacaoPedido
+import pt.ipca.g15.campuscarpool.domain.model.PaginaViagensDoCondutor
 import pt.ipca.g15.campuscarpool.domain.model.PerfilAtualizado
 import pt.ipca.g15.campuscarpool.domain.model.PerfilProprio
 import pt.ipca.g15.campuscarpool.domain.model.PerfilPublico
@@ -36,8 +40,9 @@ import pt.ipca.g15.campuscarpool.ui.FabricaViewModels
 import pt.ipca.g15.campuscarpool.ui.autenticacao.LoginViewModel
 import pt.ipca.g15.campuscarpool.ui.autenticacao.RegistoViewModel
 import pt.ipca.g15.campuscarpool.ui.perfil.PerfilViewModel
+import pt.ipca.g15.campuscarpool.ui.viagens.CriarViagemViewModel
+import pt.ipca.g15.campuscarpool.ui.viagens.GerirViagemViewModel
 import pt.ipca.g15.campuscarpool.ui.viagens.MinhasViagensViewModel
-import pt.ipca.g15.campuscarpool.ui.viagens.ViagemFormViewModel
 import retrofit2.Response
 
 internal const val BACKEND = "https://exemplo.test/api/v1/"
@@ -89,11 +94,16 @@ internal val detalhesViagemDeTeste = DetalhesViagem(
     "Braga",
     "2099-12-01T09:30:00Z",
     2,
+    3,
     "Ativa",
     21.5,
     25,
     "A"
 )
+
+/** Envelope paginado de `GET /viagens/minhas` (I112, D-4) com as viagens dadas. */
+internal fun paginaDeViagens(viagens: List<ViagemDoCondutor>) =
+    PaginaViagensDoCondutor(viagens.size, 1, 100, viagens)
 
 /** ApiService controlado pelo teste, sem rede. */
 internal class ApiDeTeste : ApiService {
@@ -112,17 +122,38 @@ internal class ApiDeTeste : ApiService {
     var publicoResposta: Response<PerfilPublico> = Response.success(perfilPublicoDeTeste)
     var logoutResposta: Response<Unit> = Response.success<Unit>(204, null)
     var criarViagemResposta: Response<ViagemCriada> = Response.success(201, viagemCriadaDeTeste)
-    var minhasViagensResposta: Response<List<ViagemDoCondutor>> =
-        Response.success(listOf(viagemDoCondutorDeTeste))
+    var minhasViagensResposta: Response<PaginaViagensDoCondutor> =
+        Response.success(paginaDeViagens(listOf(viagemDoCondutorDeTeste)))
     var viagemResposta: Response<DetalhesViagem> = Response.success(detalhesViagemDeTeste)
     var alterarViagemResposta: Response<Unit> = Response.success<Unit>(204, null)
     var indisponibilizarResposta: Response<Unit> = Response.success<Unit>(204, null)
+    var concluirResposta: Response<Unit> = Response.success<Unit>(204, null)
+
+    /** Rota guardada (I079); por omissão sem pontos, como uma viagem ainda sem mapa. */
+    var rotaResposta: Response<RotaDaViagem> =
+        Response.success(RotaDaViagem(emptyList(), emptyList(), false, 21.5, 25))
+
+    /** Se não for null, `simularAlteracao` espera por ele antes de responder. */
+    var esperaSimular: CompletableDeferred<Unit>? = null
+
+    var simularAlteracaoResposta: Response<RotaDaViagem> =
+        Response.success(RotaDaViagem(emptyList(), emptyList(), false, 30.0, 35))
+    var locaisSimulados: LocaisDaViagem? = null
+    var pedidosRota = 0
+    var pedidosSimularAlteracao = 0
     var dadosViagemEnviados: DadosViagem? = null
     var pedidosCriarViagem = 0
     var pedidosMinhasViagens = 0
     var pedidosViagem = 0
     var pedidosAlterarViagem = 0
     var pedidosIndisponibilizar = 0
+    var pedidosConcluir = 0
+
+    /** Páginas pedidas a `GET /viagens/minhas`, pela ordem (RC22-10). */
+    val paginasPedidas = mutableListOf<Int>()
+
+    /** Se não for vazio, `minhasViagens` responde com estas páginas, uma por pedido. */
+    var paginasMinhasViagens: List<PaginaViagensDoCondutor> = emptyList()
     var semRedeNoLogout = false
     var semRedeNaConfirmacao = false
     var pedidosPerfil = 0
@@ -174,8 +205,15 @@ internal class ApiDeTeste : ApiService {
         dadosViagemEnviados = dados
         return criarViagemResposta
     }
-    override suspend fun minhasViagens(): Response<List<ViagemDoCondutor>> {
+    override suspend fun minhasViagens(
+        pagina: Int,
+        tamanho: Int
+    ): Response<PaginaViagensDoCondutor> {
         pedidosMinhasViagens++
+        paginasPedidas += pagina
+        if (paginasMinhasViagens.isNotEmpty()) {
+            return Response.success(paginasMinhasViagens[pagina - 1])
+        }
         return minhasViagensResposta
     }
     override suspend fun viagem(id: String): Response<DetalhesViagem> {
@@ -190,6 +228,24 @@ internal class ApiDeTeste : ApiService {
     override suspend fun indisponibilizarViagem(id: String): Response<Unit> {
         pedidosIndisponibilizar++
         return indisponibilizarResposta
+    }
+    override suspend fun concluirViagem(id: String): Response<Unit> {
+        pedidosConcluir++
+        return concluirResposta
+    }
+    override suspend fun rotaDaViagem(id: String): Response<RotaDaViagem> {
+        pedidosRota++
+        return rotaResposta
+    }
+    override suspend fun simularAlteracao(
+        id: String,
+        locais: LocaisDaViagem
+    ): Response<RotaDaViagem> {
+        pedidosSimularAlteracao++
+        locaisSimulados = locais
+        // Com `esperaSimular`, a resposta só chega quando o teste a liberta.
+        esperaSimular?.await()
+        return simularAlteracaoResposta
     }
     override suspend fun logout(pedido: TerminarSessaoPedido): Response<Unit> {
         if (semRedeNoLogout) throw IOException()
@@ -217,5 +273,6 @@ internal class Cenario(
     val registo by lazy { RegistoViewModel(autenticacao) }
     val perfil by lazy { PerfilViewModel(perfis) }
     val minhasViagens by lazy { MinhasViagensViewModel(viagens) }
-    val viagemForm by lazy { ViagemFormViewModel(viagens, { utilizador }, { instante }) }
+    val criarViagem by lazy { CriarViagemViewModel(viagens) { instante } }
+    val gerirViagem by lazy { GerirViagemViewModel(viagens, { utilizador }, { instante }) }
 }

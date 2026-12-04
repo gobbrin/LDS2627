@@ -16,7 +16,7 @@ dotnet_analyzer_diagnostic.category-Performance.severity = suggestion
 
 dotnet_diagnostic.CA1062.severity = suggestion
 
-# Código de produção: complexidade e código morto (BE-19, R-B05, R-Q01/R-Q02).
+# Código de produção: complexidade e código morto (I112).
 [src/**.cs]
 # CA1502: complexidade ciclomática acima de 15 (limite em CodeMetricsConfig.txt). CA1505: índice de manutenção baixo.
 dotnet_diagnostic.CA1502.severity = warning

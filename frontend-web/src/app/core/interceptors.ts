@@ -7,6 +7,10 @@ import { SessaoService } from './sessao.service';
 import { NotificacaoUiService } from './notificacao-ui.service';
 import { ERRO_NA_PAGINA, normalizarErro } from './erro-api';
 
+/**
+ * Junta `Authorization: Bearer <token>` aos pedidos para a API configurada (RNF-SEG-03).
+ * Nunca envia o token a outros endereços nem às operações públicas de autenticação.
+ */
 export const autenticacaoInterceptor: HttpInterceptorFn = (pedido, seguinte) => {
   const config = inject(CONFIGURACAO);
   const sessao = inject(SessaoService);
@@ -20,6 +24,11 @@ export const autenticacaoInterceptor: HttpInterceptorFn = (pedido, seguinte) => 
   );
 };
 
+/**
+ * Trata os erros dos pedidos à API: converte-os em `ErroApi` (texto a mostrar). Um 401 de um
+ * pedido da sessão atual termina a sessão e volta a `/entrar`; os outros erros aparecem no
+ * aviso global, exceto se a página os mostrar ela própria (`erroNaPagina`).
+ */
 export const erroInterceptor: HttpInterceptorFn = (pedido, seguinte) => {
   const config = inject(CONFIGURACAO);
   const sessao = inject(SessaoService);

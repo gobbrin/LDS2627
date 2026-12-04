@@ -24,6 +24,10 @@ object ValidacaoFormularios {
     private val FORMATO_EMAIL = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
     private val FORMATO_URL = Regex("^https?://[^\\s/?#]+\\S*$", RegexOption.IGNORE_CASE)
 
+    /**
+     * Valida o registo (RF-F001-02): nome, email académico, palavra-passe e confirmação. Devolve
+     * o erro de cada campo (vazio = tudo certo).
+     */
     fun registo(
         nome: String,
         email: String,
@@ -39,6 +43,7 @@ object ValidacaoFormularios {
         }
     }
 
+    /** Erro do email (vazio ou com formato inválido), ou null se estiver certo. */
     fun email(email: String): String? {
         val limpo = email.trim()
         return when {
@@ -48,6 +53,10 @@ object ValidacaoFormularios {
         }
     }
 
+    /**
+     * Valida o perfil (RF-F001-14): nome obrigatório e limites de tamanho. Devolve os erros por
+     * campo.
+     */
     fun perfil(nome: String, curso: String, instituicao: String): Map<String, String> = buildMap {
         erroNome(nome)?.let { put("nome", it) }
         if (curso.trim().length > MAX_CURSO_INSTITUICAO) {
@@ -58,6 +67,7 @@ object ValidacaoFormularios {
         }
     }
 
+    /** Valida uma ligação externa (RF-F001-15): endereço http(s) e descrição curta. */
     fun ligacao(url: String, descricao: String): Map<String, String> = buildMap {
         val limpo = url.trim()
         when {
@@ -98,6 +108,7 @@ object ValidacaoFormularios {
         erroLugares(campos.lugares, ocupados)?.let { put("lugares", it) }
     }
 
+    // Valida o texto do local depois de aparado. Usa o nome do campo na mensagem e devolve null se for válido.
     private fun erroLocal(valor: String, nome: String, nomeInicial: String): String? {
         val limpo = valor.trim()
         return when {
@@ -107,21 +118,27 @@ object ValidacaoFormularios {
         }
     }
 
+    // Compara os nomes dos locais sem espaços nas extremidades nem distinção
+    // de maiúsculas. A API valida também as coordenadas (RF-F002-04).
     private fun mesmoLocal(origem: String, destino: String) =
         origem.trim().lowercase() == destino.trim().lowercase()
 
+    // Devolve a mensagem para uma data em falta ou ilegível no formato dia/mês/ano, ou null se for válida.
     private fun erroData(data: String): String? = when {
         data.isBlank() -> "Indica a data da viagem."
         DataHoraFormatter.lerData(data) == null -> "Indica a data no formato dia/mês/ano."
         else -> null
     }
 
+    // Devolve a mensagem para uma hora em falta ou ilegível no formato hh:mm, ou null se for válida.
     private fun erroHora(hora: String): String? = when {
         hora.isBlank() -> "Indica a hora da viagem."
         DataHoraFormatter.lerHora(hora) == null -> "Indica a hora no formato hh:mm."
         else -> null
     }
 
+    // Devolve o primeiro erro dos lugares, ou null se for um inteiro entre 1 e
+    // 8 (P-11) e não inferior aos lugares ocupados (RF-F002-03 e RF-F002-08).
     private fun erroLugares(lugares: String, ocupados: Int): String? {
         val limpo = lugares.trim()
         // Só algarismos de 0 a 9; o valor pode exceder um Int, e aí fica acima do máximo.
@@ -144,6 +161,7 @@ object ValidacaoFormularios {
         }
     }
 
+    // Recebe o nome introduzido e devolve o erro se o texto aparado estiver vazio ou exceder o tamanho permitido.
     private fun erroNome(nome: String): String? {
         val limpo = nome.trim()
         return when {
@@ -153,6 +171,8 @@ object ValidacaoFormularios {
         }
     }
 
+    // Aplica a regra do formulário à palavra-passe e devolve o erro, ou
+    // null se cumprir o mínimo e tiver letras e dígitos (RF-F001-05).
     private fun erroPassword(password: String): String? = when {
         password.isEmpty() -> "Indica uma palavra-passe."
         password.length < MIN_PASSWORD -> REGRA_PASSWORD

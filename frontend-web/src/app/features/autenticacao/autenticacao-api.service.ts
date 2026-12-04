@@ -12,6 +12,7 @@ import {
   TokenAcesso,
 } from '../../shared/models/sessao';
 
+// Liga os formulários de conta à API e atualiza a sessão local na entrada e na saída.
 @Injectable({ providedIn: 'root' })
 export class AutenticacaoApiService {
   private readonly api = inject(ApiClient);
@@ -20,6 +21,7 @@ export class AutenticacaoApiService {
   registar(dados: DadosRegisto) {
     return this.api.post<RespostaMensagem>('autenticacao/registo', dados, { erroNaPagina: true });
   }
+  // Pede uma nova ligação de confirmação para o email indicado e deixa a página apresentar a resposta ou o erro (RF-F001-21).
   reenviarConfirmacao(email: string) {
     return this.api.post<RespostaMensagem>(
       'autenticacao/reenviar-confirmacao',
@@ -30,6 +32,7 @@ export class AutenticacaoApiService {
   confirmar(token: string) {
     return this.api.post<void>('autenticacao/confirmar', { token }, { erroNaPagina: true });
   }
+  // Envia as credenciais e guarda o token devolvido. Uma falha limpa a sessão e chega à página como ErroApi (RF-F001-10).
   login(dados: Credenciais) {
     return this.api.post<TokenAcesso>('autenticacao/login', dados, { erroNaPagina: true }).pipe(
       tap((token) => this.sessao.iniciar(token)),
@@ -49,7 +52,8 @@ export class AutenticacaoApiService {
   validar() {
     return this.api.get<SessaoAtual>('autenticacao/me').pipe(
       tap((atual) => {
-        if (!atual.id || atual.id !== this.sessao.utilizador()?.id) {
+        // O utilizador de `/me` tem de ser o da sessão guardada (sem id, também falha).
+        if (!this.sessao.eUtilizadorAtual(atual.id)) {
           this.sessao.terminar();
           throw new ErroApi(401, 'Não foi possível validar a sessão. Inicia sessão novamente.');
         }

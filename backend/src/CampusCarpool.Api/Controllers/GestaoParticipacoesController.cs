@@ -7,8 +7,9 @@ namespace CampusCarpool.Api.Controllers;
 /// <summary>Decisões sobre uma participação: aceitar, rejeitar e cancelar (F004).</summary>
 /// <remarks>
 /// As regras estão no <see cref="IParticipacaoService"/>. Rotas em <c>/api/v1/participacoes/{id}</c>; respostas: 204
-/// sucesso, 401 sem sessão, 403 sem permissão, 404 inexistente, 409 estado não permite, sem lugares ou lugares
-/// inconsistentes, 503 ao aceitar sem o Serviço de Mapas (P-19).
+/// sucesso, 401 sem sessão, 403 sem permissão, 404 inexistente, 409 com a causa (pedido já aceite, rejeitado ou
+/// cancelado, aceite depois da partida, viagem não ativa, sem lugares ou lugares inconsistentes). A aceitação não
+/// depende do Serviço de Mapas: se o recálculo falhar, a participação é aceite e a rota fica marcada para recalcular.
 /// </remarks>
 [ApiController, Authorize, Route("api/v1/participacoes")]
 public sealed class GestaoParticipacoesController(IParticipacaoService participacaoService) : ControllerBase

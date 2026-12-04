@@ -11,6 +11,13 @@ import kotlinx.coroutines.launch
 import pt.ipca.g15.campuscarpool.domain.model.Sessao
 import pt.ipca.g15.campuscarpool.domain.model.TokenAcesso
 
+/**
+ * Sessão atual (JWT de 60 min, sem refresh). Lê `sub` e `exp` do token sem validar a assinatura
+ * (quem valida é o servidor) e termina a sessão sozinha quando o token expira. Ao arrancar só
+ * aproveita a sessão guardada se for do mesmo backend, do mesmo utilizador e ainda válida.
+ * @param backend endereço da API: uma sessão de outro backend não é reutilizada.
+ * @param agora relógio (nos testes, um valor fixo).
+ */
 class SessaoManager(
     private val store: SessionStore,
     private val backend: String,
@@ -37,6 +44,7 @@ class SessaoManager(
         }
     }
 
+    /** Começa uma sessão com o token do login; a expiração é a menor entre `exp` e `expiresIn`. */
     @Synchronized fun iniciar(token: TokenAcesso) {
         require(token.expiresIn in 1..86400) { "Validade de sessão inválida." }
         val (id, exp) = claims(token.accessToken)
@@ -47,11 +55,13 @@ class SessaoManager(
         definir(sessao)
     }
 
+    /** Token da sessão para os pedidos, ou null; uma sessão já expirada termina aqui. */
     @Synchronized fun obterToken(): String? {
         if (atual.value?.expiraEm?.let { it <= agora() } == true) terminar()
         return atual.value?.accessToken
     }
 
+    /** Termina a sessão: cancela a expiração automática e apaga a sessão guardada. */
     @Synchronized fun terminar() {
         expiracao?.cancel()
         expiracao = null
@@ -59,6 +69,10 @@ class SessaoManager(
         store.limpar()
     }
 
+    /**
+     * Termina a sessão só se `token` ainda for o atual. Assim um 401 de um pedido feito com um
+     * token antigo não termina uma sessão nova, iniciada entretanto.
+     */
     @Synchronized fun terminarSeToken(token: String?) {
         if (token != null &&
             atual.value?.accessToken == token
@@ -66,6 +80,8 @@ class SessaoManager(
             terminar()
         }
     }
+
+    /** Torna a sessão atual e agenda o fim automático para o instante de expiração. */
     private fun definir(sessao: Sessao) {
         expiracao?.cancel()
         atual.value = sessao
@@ -75,6 +91,10 @@ class SessaoManager(
                 terminarSeToken(sessao.accessToken)
             }
     }
+
+    /**
+     * Lê `sub` (id do utilizador) e `exp` (em milissegundos) do JWT; falha se o token for inválido.
+     */
     private fun claims(token: String): Pair<String, Long> {
         require(token.split('.').size == 3)
         val payload = JsonParser.parseString(

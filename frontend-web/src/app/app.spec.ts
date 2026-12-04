@@ -12,6 +12,8 @@ import { LoginPage } from './features/autenticacao/login.page';
 import { PerfilPage } from './features/perfil/perfil.page';
 import { InicioPage } from './features/inicio/inicio.page';
 import { NotificacaoUiService } from './core/notificacao-ui.service';
+import { RESPOSTAS_API } from '../testing/respostas-api';
+import { TempoRealService } from './core/tempo-real.service';
 
 describe('I069 — interface', () => {
   const base = 'http://localhost:5100/api/v1';
@@ -55,9 +57,62 @@ describe('I069 — interface', () => {
     });
   });
   afterEach(() => {
-    TestBed.inject(HttpTestingController).verify();
+    const http = TestBed.inject(HttpTestingController);
+    // Com sessão, o tempo real (I075) pede um bilhete do hub; aqui só interessa a interface.
+    http.match(base + '/autenticacao/bilhete-hub');
+    // Com sessão, cada navegação pede o contador do menu; só os testes do contador o leem.
+    http.match((r) => r.url === base + '/notificacoes' && r.params.get('tamanhoPagina') === '1');
+    http.verify();
     TestBed.resetTestingModule();
     sessionStorage.clear();
+  });
+
+  describe('Contador de notificações por ler (I075)', () => {
+    it('cada aviso do tempo real atualiza o número no menu', async () => {
+      const { f, http } = await appComSessao();
+      // Descarta o pedido da navegação para /inicio; interessa o que segue o aviso.
+      http.match((r) => r.url === base + '/notificacoes');
+      TestBed.inject(TempoRealService).avisarAlteracaoLocal();
+      const pedido = http.expectOne((r) => r.url === base + '/notificacoes');
+      expect(pedido.request.params.get('pagina')).toBe('1');
+      expect(pedido.request.params.get('tamanhoPagina')).toBe('1');
+      pedido.flush({
+        itens: [],
+        pagina: 1,
+        tamanhoPagina: 1,
+        total: 3,
+        totalPaginas: 3,
+        naoLidas: 3,
+      });
+      f.detectChanges();
+      const ligacao = (f.nativeElement as HTMLElement).querySelector('a[href="/notificacoes"]');
+      expect(ligacao?.getAttribute('aria-label')).toBe('Notificações, 3 por ler');
+      expect(ligacao?.textContent).toContain('3');
+    });
+    it('com sessão e sem hub, a navegação pede o número uma vez', async () => {
+      const { f, http } = await appComSessao();
+      // Nenhum aviso do hub: o número vem da navegação para /inicio.
+      const pedido = http.expectOne((r) => r.url === base + '/notificacoes');
+      expect(pedido.request.params.get('pagina')).toBe('1');
+      expect(pedido.request.params.get('tamanhoPagina')).toBe('1');
+      pedido.flush({
+        itens: [],
+        pagina: 1,
+        tamanhoPagina: 1,
+        total: 2,
+        totalPaginas: 2,
+        naoLidas: 2,
+      });
+      f.detectChanges();
+      const ligacao = (f.nativeElement as HTMLElement).querySelector('a[href="/notificacoes"]');
+      expect(ligacao?.getAttribute('aria-label')).toBe('Notificações, 2 por ler');
+    });
+    it('sem sessão não pede o número', () => {
+      const f = TestBed.createComponent(App);
+      f.detectChanges();
+      TestBed.inject(TempoRealService).avisarAlteracaoLocal();
+      TestBed.inject(HttpTestingController).expectNone((r) => r.url === base + '/notificacoes');
+    });
   });
 
   describe('Páginas, navegação e sessão', () => {
@@ -84,7 +139,7 @@ describe('I069 — interface', () => {
       expect(h.routeNativeElement?.textContent).toContain('Indica a tua palavra-passe');
       TestBed.inject(HttpTestingController).expectNone(base + '/autenticacao/login');
     });
-    it('mostra os erros de validação da API e limpa a palavra-passe', async () => {
+    it('mostra o erro { erro } da API e limpa a palavra-passe', async () => {
       const h = await RouterTestingHarness.create();
       const page = await h.navigateByUrl('/entrar', LoginPage);
       page.formulario.setValue({ email: 'ana@alunos.test', password: 'teste' });
@@ -92,20 +147,11 @@ describe('I069 — interface', () => {
       page.entrar();
       const http = TestBed.inject(HttpTestingController),
         req = http.expectOne(base + '/autenticacao/login');
-      req.flush(
-        {
-          erro: {
-            mensagem: 'Dados inválidos.',
-            campos: { Email: ['Email não permitido.'], Password: ['Palavra-passe inválida.'] },
-          },
-        },
-        { status: 400, statusText: 'Bad Request' },
-      );
+      req.flush(RESPOSTAS_API.pedidoInvalido, { status: 400, statusText: 'Bad Request' });
       h.detectChanges();
       expect(page.aEntrar()).toBeFalse();
       expect(page.formulario.controls.password.value).toBe('');
-      expect(h.routeNativeElement?.textContent).toContain('Email não permitido');
-      expect(h.routeNativeElement?.textContent).toContain('Palavra-passe inválida');
+      expect(h.routeNativeElement?.textContent).toContain(RESPOSTAS_API.pedidoInvalido.erro);
     });
     it('conclui login e navega sem persistir a palavra-passe', async () => {
       const h = await RouterTestingHarness.create();
@@ -141,6 +187,23 @@ describe('I069 — interface', () => {
       f.nativeElement.querySelector('.skip-link').click();
       expect(document.activeElement?.id).toBe('conteudo');
       expect(TestBed.inject(Router).url).toBe('/entrar');
+    });
+    it('RC28-06: a primeira página não move o foco; as seguintes levam-no ao conteúdo', async () => {
+      const f = TestBed.createComponent(App);
+      f.detectChanges();
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/');
+      await f.whenStable();
+      // Ao abrir a aplicação, o foco fica no início, antes do «Saltar para o conteúdo».
+      expect(document.activeElement?.id).not.toBe('conteudo');
+      // Uma ligação que leva a outra página e sai do ecrã: o foco não fica perdido no body.
+      f.nativeElement.querySelector('a[href="/entrar"]').focus();
+      await router.navigateByUrl('/entrar');
+      await f.whenStable();
+      expect(document.activeElement?.id).toBe('conteudo');
+      await router.navigateByUrl('/registo');
+      await f.whenStable();
+      expect(document.activeElement?.id).toBe('conteudo');
     });
     it('apresenta carregamento, perfil e estados sem dados opcionais', async () => {
       iniciar();
@@ -183,7 +246,25 @@ describe('I069 — interface', () => {
       expect(f.nativeElement.querySelector('[role="alert"]').textContent).toContain('Falha');
       f.nativeElement.querySelector('[aria-label="Fechar mensagem"]').click();
       f.detectChanges();
-      expect(f.nativeElement.querySelector('[role="alert"]')).toBeNull();
+      // A região viva fica na página (RC21-23), mas vazia.
+      expect(f.nativeElement.querySelector('main > [role="alert"]').textContent.trim()).toBe('');
+      expect(f.nativeElement.querySelector('main > [role="alert"] .notice')).toBeNull();
+    });
+    it('RC21-23: as regiões vivas existem antes da mensagem e só o texto muda', async () => {
+      const f = TestBed.createComponent(App);
+      f.detectChanges();
+      await TestBed.inject(Router).navigateByUrl('/');
+      await f.whenStable();
+      const estado = f.nativeElement.querySelector('main > [role="status"]') as HTMLElement;
+      const alerta = f.nativeElement.querySelector('main > [role="alert"]') as HTMLElement;
+      expect(estado).not.toBeNull();
+      expect(alerta).not.toBeNull();
+      expect(estado.textContent?.trim()).toBe('');
+      TestBed.inject(NotificacaoUiService).sucesso('Perfil atualizado.');
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('main > [role="status"]')).toBe(estado);
+      expect(estado.textContent).toContain('Perfil atualizado.');
+      expect(alerta.textContent?.trim()).toBe('');
     });
     it('valida a sessão restaurada e termina-a pelo botão do cabeçalho', async () => {
       iniciar();

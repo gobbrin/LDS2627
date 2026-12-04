@@ -48,7 +48,7 @@ public sealed class PerfilService(
     /// <inheritdoc />
     public async Task<Resultado<PerfilPublico>> ConsultarPublicoAsync(Guid utilizadorId, CancellationToken ct)
     {
-        // Uma conta por confirmar não tem perfil público: 404, igual às suas avaliações (BE-14).
+        // Uma conta por confirmar não tem perfil público: 404, igual às suas avaliações (I112).
         var utilizador = await utilizadores.ObterPorIdAsync(utilizadorId, ct);
         if (utilizador is null || !utilizador.EmailConfirmado) return UtilizadorNaoEncontrado;
 
@@ -74,7 +74,7 @@ public sealed class PerfilService(
         string? instituicao,
         CancellationToken ct)
     {
-        // Uma mensagem por regra (BE-15), para o utilizador saber que campo corrigir.
+        // Uma mensagem por regra (I112), para o utilizador saber que campo corrigir.
         if (string.IsNullOrWhiteSpace(nome))
             return new Erro(TipoErro.DadosInvalidos, "Indica o nome.");
 
@@ -121,6 +121,8 @@ public sealed class PerfilService(
         if (!urlValido || descricao?.Trim().Length > TamanhoMaximoDescricao)
             return new Erro(TipoErro.DadosInvalidos, "Ligação inválida: indica um URL http ou https.");
 
+        // RF-F001-15 (P-27): no máximo 5. Pedidos simultâneos passam todos esta contagem; quem os trava é o
+        // índice único (UtilizadorId, Ordem), mais abaixo.
         var existentes = await ligacoes.ListarAsync(utilizadorId, ct);
 
         if (existentes.Count >= MaximoLigacoes)
@@ -135,7 +137,19 @@ public sealed class PerfilService(
         };
 
         ligacoes.Adicionar(ligacao);
-        await unidadeDeTrabalho.ConfirmarAsync(ct);
+
+        if (await unidadeDeTrabalho.TentarConfirmarAsync(ct) is { } recusa)
+        {
+            // Outro pedido gravou entretanto uma ligação com a mesma ordem: o índice único recusou esta.
+            unidadeDeTrabalho.DescartarAlteracoes();
+
+            var atuais = await ligacoes.ListarAsync(utilizadorId, ct);
+
+            if (atuais.Any(l => l.Ordem == ligacao.Ordem))
+                return new Erro(TipoErro.Conflito, "A ligação não foi guardada porque houve outro pedido ao mesmo tempo. Tenta novamente.");
+
+            throw new InvalidOperationException("A base de dados recusou a ligação.", recusa);
+        }
 
         return new LigacaoPerfil(ligacao.Id, ligacao.Url, ligacao.Descricao);
     }
@@ -154,6 +168,7 @@ public sealed class PerfilService(
         return Resultado.Sucesso;
     }
 
+    // Obtém as ligações do utilizador indicado e devolve apenas o identificador, o URL e a descrição de cada uma para o perfil.
     private async Task<List<LigacaoPerfil>> ListarLigacoesAsync(Guid utilizadorId, CancellationToken ct)
     {
         var lista = await ligacoes.ListarAsync(utilizadorId, ct);

@@ -9,6 +9,11 @@ import {
   PerfilPublico,
 } from '../../shared/models/perfil';
 
+/**
+ * Pedidos à API do perfil (F001). Os `id` vão no caminho sem codificação, como no
+ * `ViagemApiService`: o do perfil público já vem validado como GUID pela página, o da
+ * ligação vem da própria API, e o `ApiClient` recusa caminhos com «.», «%» ou endereços externos.
+ */
 @Injectable({ providedIn: 'root' })
 export class PerfilApiService {
   private readonly api = inject(ApiClient);
@@ -24,12 +29,12 @@ export class PerfilApiService {
     });
   }
   removerLigacao(id: string) {
-    return this.api.delete<void>(`utilizadores/me/ligacoes/${encodeURIComponent(id)}`, {
+    return this.api.delete<void>(`utilizadores/me/ligacoes/${id}`, {
       erroNaPagina: true,
     });
   }
   obterPublico(id: string) {
-    return this.api.get<PerfilPublico>(`utilizadores/${encodeURIComponent(id)}`, undefined, {
+    return this.api.get<PerfilPublico>(`utilizadores/${id}`, undefined, {
       erroNaPagina: true,
     });
   }

@@ -127,6 +127,26 @@ public static class RotaGuardada
     /// <summary>Número de pontos adicionais da rota (RF-F003-03); 0 com a rota por recalcular.</summary>
     public static int ContarAdicionais(string? json) => json is null ? 0 : LerJson(json).Pontos.Count(p => p.Adicional);
 
+    /// <summary>
+    /// Lê de uma só vez o que a pesquisa mostra da rota guardada (formato antigo ou da I112), sem chamar os mapas.
+    /// </summary>
+    /// <param name="json">Texto da coluna <c>RotaPontos</c>.</param>
+    /// <returns>
+    /// O número de pontos adicionais (RF-F003-03) e a duração total da rota atual em minutos, a soma dos troços, como
+    /// em <see cref="Ler(string)"/>; <c>null</c> com a rota por recalcular.
+    /// </returns>
+    public static (int Adicionais, int DuracaoMinutos)? ResumoParaPesquisa(string? json)
+    {
+        if (json is null) return null;
+
+        List<PontoGuardado> pontos = LerJson(json).Pontos;
+
+        // O primeiro ponto é a origem: não tem troço antes dele.
+        int duracao = pontos.Skip(1).Sum(p => p.DuracaoMinutos);
+
+        return (pontos.Count(p => p.Adicional), duracao);
+    }
+
     /// <summary>Lê o texto da coluna nos dois formatos: o antigo (só a lista de pontos) e o da I112 (objeto).</summary>
     /// <exception cref="InvalidOperationException">Texto que não é uma rota.</exception>
     private static RotaEmJson LerJson(string json)

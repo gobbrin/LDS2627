@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 namespace CampusCarpool.Api.Configuration;
 
 /// <summary>
-/// Cabeçalhos <c>X-Forwarded-For</c> e <c>X-Forwarded-Proto</c> de um proxy reverso (BE-20, C8, P-18): o limitador
+/// Cabeçalhos <c>X-Forwarded-For</c> e <c>X-Forwarded-Proto</c> de um proxy reverso (I112, C8, P-18): o limitador
 /// passa a contar pelo IP real do cliente e não pelo IP do proxy.
 /// </summary>
 /// <remarks>
@@ -84,9 +84,11 @@ public static class ProxyReverso
         return resultado;
     }
 
+    // Lê os endereços de proxies de confiança da configuração. Uma secção em falta devolve uma lista vazia.
     private static string[] Proxies(IConfiguration configuration) =>
         configuration.GetSection($"{Seccao}:Proxies").Get<string[]>() ?? [];
 
+    // Lê os intervalos de rede de confiança da configuração. Uma secção em falta devolve uma lista vazia.
     private static string[] Redes(IConfiguration configuration) =>
         configuration.GetSection($"{Seccao}:Redes").Get<string[]>() ?? [];
 }

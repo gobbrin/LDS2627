@@ -17,7 +17,7 @@ namespace CampusCarpool.Application.Participacoes;
 /// classe pequena, só com ele.</para>
 /// <para>Passos comuns: (1) validar a viagem e o pedido, sem mapas; (2) obter a rota atual e a rota com o pedido
 /// (<see cref="CalcularRotasAsync"/>); (3) montar a resposta, com a rota simulada no formato de
-/// <c>GET /rotas/viagens/{id}</c> (BE-35, D-2). O condutor vê todos os pontos; o passageiro só a origem, o destino e
+/// <c>GET /rotas/viagens/{id}</c> (I112, D-2). O condutor vê todos os pontos; o passageiro só a origem, o destino e
 /// os seus (P-13).</para>
 /// </remarks>
 public sealed class SimulacaoDePedidoService(
@@ -151,7 +151,7 @@ public sealed class SimulacaoDePedidoService(
         return null;
     }
 
-    /// <summary>Verifica o pedido antes de simular: está pendente, tem pontos e há lugar na viagem (BE-26).</summary>
+    /// <summary>Verifica o pedido antes de simular: está pendente, tem pontos e há lugar na viagem (I112).</summary>
     /// <param name="viagem">Viagem já validada.</param>
     /// <param name="pedido">Pedido desta viagem.</param>
     /// <returns>O erro a devolver, ou <c>null</c> se o pedido pode ser simulado.</returns>
@@ -163,7 +163,7 @@ public sealed class SimulacaoDePedidoService(
         if (string.IsNullOrWhiteSpace(pedido.Recolha) && string.IsNullOrWhiteSpace(pedido.Destino))
             return new Erro(TipoErro.DadosInvalidos, "O pedido deve indicar recolha ou destino.");
 
-        // Numa viagem cheia o pedido não pode ser aceite, por isso não há nada a simular (BE-26).
+        // Numa viagem cheia o pedido não pode ser aceite, por isso não há nada a simular (I112).
         if (!viagem.TemLugarLivre)
             return new Erro(TipoErro.Conflito, "Sem lugares disponíveis.");
 
@@ -175,8 +175,8 @@ public sealed class SimulacaoDePedidoService(
     /// </summary>
     /// <remarks>
     /// <list type="bullet">
-    /// <item>Rota guardada e pedido sem paragens novas: as duas rotas são a guardada, sem chamar os mapas (BE-03).</item>
-    /// <item>Pedido sem paragens novas e rota por recalcular: calcula-se uma vez e usa-se para as duas (BE-38 b).</item>
+    /// <item>Rota guardada e pedido sem paragens novas: as duas rotas são a guardada, sem chamar os mapas (I112).</item>
+    /// <item>Pedido sem paragens novas e rota por recalcular: calcula-se uma vez e usa-se para as duas (I112).</item>
     /// <item>A matriz corre com o limite de 10 s (P-19); a linha da HERE junta-se depois, fora dele, e a rota simulada
     /// fica em memória 10 minutos para o aceitar seguinte a reutilizar sem chamar os mapas (D-2).</item>
     /// </list>
@@ -203,7 +203,7 @@ public sealed class SimulacaoDePedidoService(
                 // A rota atual é a guardada; só se calcula se estiver por recalcular (P-19). Nada é gravado.
                 ResultadoRotaComPontos? original = guardada ?? await rotaService.CalcularAsync(viagem, aceites, limite);
 
-                // BE-38 b: sem paragens novas, a rota com o pedido é a mesma; não se calcula duas vezes.
+                // Sem paragens novas, a rota com o pedido é a mesma; não se calcula duas vezes.
                 ResultadoRotaComPontos? simulada = acrescentaParagens
                     ? await rotaService.CalcularAsync(viagem, [.. aceites, pedido], limite)
                     : original;
@@ -244,7 +244,7 @@ public sealed class SimulacaoDePedidoService(
         ResultadoRotaComPontos original = rotas.Original;
         ResultadoRotaComPontos simulada = rotas.Simulada;
 
-        // BE-35 / D-2: o condutor vê todos os pontos (P-13) e a linha, no formato de GET /rotas/viagens/{id}.
+        // O condutor vê todos os pontos (P-13) e a linha, no formato de GET /rotas/viagens/{id}.
         ResultadoEstimativaCusto custo = custos.Calcular(simulada.DistanciaTotalKm, passageirosComOPedido);
         RotaDaViagem rotaSimulada = RespostasDaRota.RotaCompleta(viagem.Id, passageirosComOPedido, simulada, custo);
 
@@ -308,8 +308,9 @@ public sealed class SimulacaoDePedidoService(
     /// <remarks>
     /// Os troços juntam-se entre os pontos que ficam (somam a distância e a duração dos troços escondidos), por isso os
     /// totais não mudam e nenhum troço aponta para um ponto escondido. A linha da HERE (<c>Geometria</c>) mantém-se: é o
-    /// percurso real, que passa pelas paragens escondidas (SP-01, decisão a rever; guia §10). Sem linha da HERE, as retas
-    /// ligam só os pontos que ficam.
+    /// percurso real, que passa pelas paragens escondidas e deixa perceber por onde passam os outros passageiros:
+    /// defeito conhecido (SP-01; RC24-D1 = RC23-D1, mantido por decisão de 26/11, melhoria futura; guia §10). Sem
+    /// linha da HERE, as retas ligam só os pontos que ficam.
     /// </remarks>
     /// <param name="rota">Rota simulada completa.</param>
     /// <param name="pedidoId">Id do pedido simulado (os seus pontos ficam).</param>

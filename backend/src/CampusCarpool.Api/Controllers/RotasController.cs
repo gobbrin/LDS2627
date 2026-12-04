@@ -16,7 +16,7 @@ public sealed class RotasController(IConsultaRotasService rotas) : ControllerBas
     /// <summary>Corpo de <c>POST calcular</c>: dois locais em texto.</summary>
     public sealed record Pedido(string Origem, string Destino);
 
-    // RNF-SEG-06 / BE-30: o mesmo limite dos locais de uma viagem; um texto maior não chega ao Serviço de Mapas.
+    // RNF-SEG-06 / I112: o mesmo limite dos locais de uma viagem; um texto maior não chega ao Serviço de Mapas.
     private const int TamanhoMaximoLocal = 200;
 
     /// <summary>Converte um texto num par de coordenadas (autocompletar e validação no frontend).</summary>

@@ -88,7 +88,7 @@ public class ArquiteturaTests
     }
 
     /// <summary>
-    /// As respostas e os pedidos da Api são DTOs, nunca entidades nem valores do Domain. Desde a I112 (BE-06) já não
+    /// As respostas e os pedidos da Api são DTOs, nunca entidades nem valores do Domain. Desde a I112 já não
     /// há exceções: <c>Coordenadas</c> também tem DTO próprio.
     /// </summary>
     [Fact]
@@ -101,7 +101,7 @@ public class ArquiteturaTests
     }
 
     /// <summary>
-    /// I112 (BE-06): nenhuma resposta leva, a qualquer profundidade, um tipo do Domain ou das abstrações da
+    /// I112: nenhuma resposta leva, a qualquer profundidade, um tipo do Domain ou das abstrações da
     /// Application. Percorre os serviços que os controllers recebem, o que cada método assíncrono devolve e,
     /// recursivamente, as propriedades desses tipos. Assim, acrescentar um campo do Domain a um DTO faz falhar o teste.
     /// </summary>
@@ -125,7 +125,7 @@ public class ArquiteturaTests
     }
 
     /// <summary>
-    /// I112 (BE-07): os repositórios devolvem entidades ou projeções próprias (em <c>Abstractions.Persistence</c>),
+    /// I112: os repositórios devolvem entidades ou projeções próprias (em <c>Abstractions.Persistence</c>),
     /// nunca os DTOs de resposta dos módulos.
     /// </summary>
     [Fact]

@@ -46,7 +46,7 @@ public sealed class MensagensController(IMensagemService mensagemService) : Cont
     }
 
     /// <summary>
-    /// Uma página da conversa com outro utilizador, por ordem cronológica (RF-F005-03, RF-F005-09, BE-13).
+    /// Uma página da conversa com outro utilizador, por ordem cronológica (RF-F005-04, RF-F005-09, I112).
     /// </summary>
     /// <remarks>
     /// <c>GET conversa/{id}?antesDe={mensagemId}&amp;tamanho=50</c>. Sem <c>antesDe</c>, as mais recentes; para
@@ -63,7 +63,7 @@ public sealed class MensagensController(IMensagemService mensagemService) : Cont
     {
         if (User.IdUtilizador() is not Guid utilizadorId) return Unauthorized();
 
-        // Sem tamanho, 50 mensagens por página. O tamanho valida-se aqui, no controller (BE-41).
+        // Sem tamanho, 50 mensagens por página. O tamanho valida-se aqui, no controller (I112).
         int tamanhoDaPagina = tamanho ?? MensagemService.TamanhoPorOmissao;
 
         if (Paginacao.ValidarTamanho(tamanhoDaPagina) is { } tamanhoInvalido)

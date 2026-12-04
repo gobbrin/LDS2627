@@ -10,7 +10,7 @@ namespace CampusCarpool.Application.Identidade;
 /// <summary>Implementação de <see cref="IAutenticacaoService"/>.</summary>
 /// <remarks>
 /// Os tokens de confirmação são 32 bytes aleatórios; na BD só fica o SHA-256 (ver <see cref="ConfirmacaoConta"/>).
-/// O email com a ligação segue em segundo plano (<see cref="IFilaEmails"/>, BE-12): o registo e o reenvio respondem
+/// O email com a ligação segue em segundo plano (<see cref="IFilaEmails"/>, I112): o registo e o reenvio respondem
 /// sem esperar pelo Brevo, e uma falha do envio fica só no log.
 /// </remarks>
 public sealed class AutenticacaoService(
@@ -35,13 +35,14 @@ public sealed class AutenticacaoService(
         palavraPasse is { Length: >= 8 } && palavraPasse.Any(char.IsLetter) && palavraPasse.Any(char.IsDigit);
 
     /// <summary>Valida o nome, o email e a palavra-passe do registo (RF-F001-02, P-08 / RF-F001-05).</summary>
-    /// <returns>O erro da primeira regra que falha, com uma mensagem própria (BE-15); <c>null</c> se estiver tudo certo.</returns>
+    /// <returns>O erro da primeira regra que falha, com uma mensagem própria (I112); <c>null</c> se estiver tudo certo.</returns>
     private static Erro? ValidarDadosDoRegisto(string nome, string email, string palavraPasse)
     {
         if (string.IsNullOrWhiteSpace(nome))
             return new Erro(TipoErro.DadosInvalidos, "Indica o nome.");
 
-        if (nome.Length > 100)
+        // Mede-se o nome já aparado, que é o que fica gravado (igual à alteração do perfil, PerfilService).
+        if (nome.Trim().Length > 100)
             return new Erro(TipoErro.DadosInvalidos, "O nome tem no máximo 100 caracteres.");
 
         if (string.IsNullOrWhiteSpace(email))
@@ -56,9 +57,29 @@ public sealed class AutenticacaoService(
     // Emails comparados sempre em minúsculas e sem espaços.
     private static string Normalizar(string email) => email.Trim().ToLowerInvariant();
 
+    // Devolve o resumo (hash) SHA-256 do token em hexadecimal; só o resumo é guardado e comparado, nunca o token em claro.
     private static string Sha256(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
+    // Gera um token de confirmação imprevisível de 32 bytes e devolve-o em hexadecimal para incluir na ligação (RF-F001-06).
     private static string NovoToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+
+    /// <summary>Prepara uma ligação de confirmação válida 24 h (P-02); só fica gravada com a unidade de trabalho.</summary>
+    /// <param name="utilizadorId">Dono da conta por confirmar.</param>
+    /// <param name="agora">Momento de criação (UTC).</param>
+    /// <returns>O token em claro, para o email; na BD fica só o SHA-256 (RNF-SEG-07).</returns>
+    private string NovaLigacao(Guid utilizadorId, DateTime agora)
+    {
+        var token = NovoToken();
+
+        confirmacoes.Adicionar(new ConfirmacaoConta
+        {
+            UtilizadorId = utilizadorId,
+            TokenHash = Sha256(token),
+            ExpiraEm = agora.AddHours(HorasDeValidadeConfirmacao)
+        });
+
+        return token;
+    }
 
     /// <inheritdoc />
     public async Task<Resultado> RegistarAsync(string nome, string email, string palavraPasse, CancellationToken ct)
@@ -68,7 +89,12 @@ public sealed class AutenticacaoService(
 
         var normalizado = Normalizar(email);
 
-        if (!validadorEmail.Permitido(normalizado) || normalizado.Length > 255)
+        // O tamanho primeiro: um email com mais de 255 caracteres não é válido, seja qual for o domínio
+        // (a mesma mensagem que o reenvio dá; RNF-USA-02, a mensagem diz a causa).
+        if (normalizado.Length > 255)
+            return new Erro(TipoErro.DadosInvalidos, "Email inválido.");
+
+        if (!validadorEmail.Permitido(normalizado))
             return new Erro(TipoErro.DadosInvalidos, "É necessário um email académico permitido.");
 
         // RF-F001-04 pede este erro de conflito, apesar de revelar que o email já tem conta.
@@ -79,14 +105,7 @@ public sealed class AutenticacaoService(
         utilizador.PasswordHash = hashPalavraPasse.Gerar(utilizador, palavraPasse);
         utilizadores.Adicionar(utilizador);
 
-        var token = NovoToken();
-
-        confirmacoes.Adicionar(new ConfirmacaoConta
-        {
-            UtilizadorId = utilizador.Id,
-            TokenHash = Sha256(token),
-            ExpiraEm = DateTime.UtcNow.AddHours(HorasDeValidadeConfirmacao)
-        });
+        var token = NovaLigacao(utilizador.Id, DateTime.UtcNow);
 
         // A conta fica gravada antes do envio: se o email falhar, o utilizador pode pedir o reenvio.
         if (await unidadeDeTrabalho.TentarConfirmarAsync(ct) is { } recusa)
@@ -100,7 +119,7 @@ public sealed class AutenticacaoService(
             throw new InvalidOperationException("A base de dados recusou o registo.", recusa);
         }
 
-        // BE-12 (decisão de 16/11): o email segue em segundo plano. A resposta não espera pelo Brevo; se o envio
+        // I112 (decisão de 16/11): o email segue em segundo plano. A resposta não espera pelo Brevo; se o envio
         // falhar, fica no log e o utilizador pede o reenvio (aceite um minuto depois da última ligação).
         await filaEmails.EnfileirarConfirmacaoAsync(normalizado, token, ct);
 
@@ -136,23 +155,14 @@ public sealed class AutenticacaoService(
         if (ultimo.HasValue && ultimo.Value > agora.AddHours(HorasDeValidadeConfirmacao).AddMinutes(-1))
             return Resultado.Sucesso;
 
-        var token = NovoToken();
-        var tokenHash = Sha256(token);
-
-        confirmacoes.Adicionar(new ConfirmacaoConta
-        {
-            UtilizadorId = utilizador.Id,
-            TokenHash = tokenHash,
-            ExpiraEm = agora.AddHours(HorasDeValidadeConfirmacao)
-        });
-
-        // Só a ligação mais recente serve. Com o envio em segundo plano, as anteriores deixam de valer já: se o envio
-        // falhar, o utilizador pede outra ligação um minuto depois.
-        await unidadeDeTrabalho.ConfirmarAsync(ct);
-        await confirmacoes.InvalidarAnterioresAsync(utilizador.Id, tokenHash, agora, ct);
+        // RF-F001-07: só a ligação mais recente serve. Primeiro fazem-se expirar as anteriores, depois cria-se a nova,
+        // e grava-se tudo de uma vez: se a gravação falhar, não ficam duas ligações válidas. Com o envio em segundo
+        // plano, as anteriores deixam de valer já; se o envio falhar, o utilizador pede outra um minuto depois.
+        await confirmacoes.InvalidarAnterioresAsync(utilizador.Id, agora, ct);
+        var token = NovaLigacao(utilizador.Id, agora);
         await unidadeDeTrabalho.ConfirmarAsync(ct);
 
-        // BE-12 / DEF-BE-046: o envio segue em segundo plano, por isso o tempo de resposta já não depende do Brevo
+        // DEF-BE-046: o envio segue em segundo plano, por isso o tempo de resposta já não depende do Brevo
         // (antes, só as contas pendentes esperavam pelo envio e o tempo revelava-as).
         await filaEmails.EnfileirarConfirmacaoAsync(normalizado, token, ct);
 
@@ -224,6 +234,7 @@ public sealed class AutenticacaoService(
         // Limpeza: passada a margem, um token expirado já é recusado pela validação da data.
         await tokensRevogados.RemoverExpiradosAsync(agora - MargemDepoisDeExpirar, ct);
 
+        // O dispositivo fica inativo na mesma gravação que revoga o token (RC26-C2).
         if (!string.IsNullOrWhiteSpace(tokenDispositivo) && utilizadorId is Guid id)
             await dispositivos.DesativarAsync(id, tokenDispositivo.Trim(), ct);
 

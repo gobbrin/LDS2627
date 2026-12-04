@@ -89,12 +89,12 @@ public sealed class ConsultaRotasService(
 
         var aceites = await participacoes.ListarPorViagemAsync(viagemId, EstadoParticipacao.Aceite, ct);
 
-        if (!await consultas.PodeConsultarAsync(viagem, utilizadorId, ct)) return ViagemNaoEncontrada;
+        if (!await consultas.PodeConsultarAsync(viagem, utilizadorId, ct)) return ErrosDaViagem.NaoVisivel(viagem);
 
         // D-1 (P-13): o condutor e os passageiros aceites veem os pontos de todos os aceites e a linha da HERE.
         var veOsPontos = PoliticaDeVisibilidade.ParticipaNaViagem(viagem, utilizadorId, aceites.Any(p => p.PassageiroId == utilizadorId));
 
-        // Rota guardada: sem chamadas. Por recalcular: a matriz corre com o limite de 10 s e a linha fora dele (BE-36).
+        // Rota guardada: sem chamadas. Por recalcular: a matriz corre com o limite de 10 s e a linha fora dele (I112).
         Resultado<ResultadoRotaComPontos> obtida = await rotas.ObterAsync(viagem, aceites, ct);
 
         if (obtida.Erro is { } erro)
@@ -108,6 +108,8 @@ public sealed class ConsultaRotasService(
         var visivel = veOsPontos ? rota : SemPontosDasParticipacoes(rota);
         // SP-01: a linha guardada é uma só e é igual para todos (percurso real da HERE). O que muda com quem vê são
         // os pontos (P-13): quem não participa não recebe as paragens dos passageiros nem os troços entre elas.
+        // Defeito conhecido (RC23-D1, melhoria futura): a linha passa pelas recolhas e destinos dos aceites, por
+        // isso deixa perceber por onde eles passam a quem vê o mapa sem participar.
         IReadOnlyList<Coordenadas>? linha = rota.Geometria;
 
         return new RotaDaViagem(
@@ -122,7 +124,8 @@ public sealed class ConsultaRotasService(
             linha is null);
     }
 
-    // P-13: um só segmento da origem ao destino, com os totais, sem revelar por onde a rota passa.
+    // P-13: tira as paragens dos passageiros; fica um só segmento da origem ao destino, com os totais.
+    // Só esconde os pontos e os troços: a linha do mapa não muda (ver RC23-D1 acima).
     private static ResultadoRotaComPontos SemPontosDasParticipacoes(ResultadoRotaComPontos rota)
     {
         var origem = rota.PontosOrdenados[0];

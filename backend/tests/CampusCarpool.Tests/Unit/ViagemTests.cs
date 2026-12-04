@@ -198,7 +198,7 @@ public sealed class ViagemTests
         Assert.Equal(12.5m, viagem.DistanciaKm);
     }
 
-    /// <summary>BE-16, P-11: a entidade recusa lugares fora de 1 a 8, na criação e na alteração.</summary>
+    /// <summary>P-11: a entidade recusa lugares fora de 1 a 8, na criação e na alteração.</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(9)]
@@ -208,7 +208,7 @@ public sealed class ViagemTests
         Assert.Throws<RegraDeNegocioException>(() => NovaViagem().Alterar(Locais, Agora.AddDays(1), lugares, 25, Agora));
     }
 
-    /// <summary>BE-16: uma só regra de capacidade.</summary>
+    /// <summary>Uma só regra de capacidade.</summary>
     [Theory]
     [InlineData(1, true)]
     [InlineData(0, false)]
@@ -217,7 +217,7 @@ public sealed class ViagemTests
         Assert.Equal(esperado, NovaViagem(disponiveis: disponiveis).TemLugarLivre);
     }
 
-    /// <summary>BE-31, RF-F004-19: concluir cancela os pedidos pendentes recebidos.</summary>
+    /// <summary>RF-F004-19: concluir cancela os pedidos pendentes recebidos.</summary>
     [Fact]
     public void Concluir_CancelaOsPendentes()
     {

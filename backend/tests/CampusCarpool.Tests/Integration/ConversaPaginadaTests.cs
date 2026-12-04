@@ -7,7 +7,7 @@ using Xunit;
 namespace CampusCarpool.Tests.Integration;
 
 /// <summary>
-/// Conversa paginada por cursor (BE-13, I112): <c>GET /mensagens/conversa/{id}?antesDe={mensagemId}&amp;tamanho=n</c>,
+/// Conversa paginada por cursor (I112): <c>GET /mensagens/conversa/{id}?antesDe={mensagemId}&amp;tamanho=n</c>,
 /// pela API real.
 /// </summary>
 public sealed class ConversaPaginadaTests : IDisposable

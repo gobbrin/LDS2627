@@ -43,8 +43,8 @@ public interface IRotaService
     /// <summary>Devolve a rota guardada; se estiver por recalcular, calcula-a e grava-a (P-19).</summary>
     /// <remarks>
     /// O cálculo (matriz) corre com o limite de 10 s dos mapas; a linha da HERE pede-se depois, fora desse limite, e uma
-    /// falha dela só deixa a rota sem linha (BE-36). Numa viagem que já não está ativa, uma rota por recalcular não é
-    /// recalculada (BE-38 d).
+    /// falha dela só deixa a rota sem linha (I112). Numa viagem que já não está ativa, uma rota por recalcular não é
+    /// recalculada (I112).
     /// </remarks>
     /// <param name="viagem">Viagem, seguida pelo contexto do pedido.</param>
     /// <param name="aceites">Participações aceites da viagem.</param>

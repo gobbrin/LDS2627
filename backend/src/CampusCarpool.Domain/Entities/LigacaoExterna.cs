@@ -5,7 +5,8 @@ namespace CampusCarpool.Domain.Entities;
 /// </summary>
 /// <remarks>
 /// O URL tem de ser absoluto, com esquema http ou https; cada utilizador tem até 5 ligações (P-27).
-/// As regras estão no <c>PerfilService</c>.
+/// As regras estão no <c>PerfilService</c>. A ordem é única por utilizador (índice na base de dados), o que
+/// impede que pedidos simultâneos passem o máximo.
 /// </remarks>
 public sealed class LigacaoExterna
 {

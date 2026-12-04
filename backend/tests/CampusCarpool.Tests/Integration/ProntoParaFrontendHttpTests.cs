@@ -51,7 +51,8 @@ public sealed class ProntoParaFrontendHttpTests
 
         Assert.Equal(HttpStatusCode.NoContent, resposta.StatusCode);
         Assert.Equal(OrigemDoFrontend, Assert.Single(resposta.Headers.GetValues("Access-Control-Allow-Origin")));
-        Assert.Equal("true", Assert.Single(resposta.Headers.GetValues("Access-Control-Allow-Credentials")));
+        // RC28-C1: sem cookies, as credenciais do browser não se autorizam.
+        Assert.False(resposta.Headers.Contains("Access-Control-Allow-Credentials"));
     }
 
     [Fact]
@@ -116,7 +117,7 @@ public sealed class ProntoParaFrontendHttpTests
         using var app = new AplicacaoReal();
         using var cliente = app.CreateClient();
 
-        // Os 11 logins em simultâneo, para caberem na mesma janela de um minuto do limitador (R1).
+        // Os 11 logins em simultâneo, para caberem na mesma janela de um minuto do limitador.
         HttpResponseMessage[] respostas = await Task.WhenAll(Enumerable.Range(0, 11).Select(_ =>
             cliente.PostAsJsonAsync("/api/v1/autenticacao/login", new { email = "alguem@estg.ipp.pt", password = "abcdefg1" })));
 
@@ -129,6 +130,10 @@ public sealed class ProntoParaFrontendHttpTests
                 recusada,
                 HttpStatusCode.TooManyRequests,
                 "Demasiados pedidos. Aguarda um minuto e tenta novamente.");
+
+            // RC28-02: o cabeçalho diz quantos segundos faltam para a janela recomeçar (1 a 60).
+            int segundos = (int)recusada.Headers.RetryAfter!.Delta!.Value.TotalSeconds;
+            Assert.InRange(segundos, 1, 60);
         }
         finally
         {

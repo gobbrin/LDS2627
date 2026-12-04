@@ -21,15 +21,22 @@ public sealed class RevisaoFinalHttpTests
         using var passageiro = app.ClienteDe(app.CriarUtilizador("Passageiro"));
         var viagemId = await AplicacaoReal.CriarViagemAsync(condutor);
 
-        app.Mapas.AntesDeGeocodificar = () => app.NaBaseDeDados(db => db.Viagens
+        // O falso de geocodificação indisponibiliza a viagem dentro do limite de 10 s dos mapas (P-19): tudo o que o
+        // falso faz conta para esse limite. Por isso o contexto e a ligação à BD preparam-se antes do pedido, e o
+        // falso só corre o UPDATE. Criar o contexto ali dentro (ligação nova e, em SQL Server, a cadeia da BD de
+        // teste) chegou a passar dos 10 s com a máquina carregada e dava 504 em vez de 409.
+        using var escopo = app.Services.CreateScope();
+        var db = escopo.ServiceProvider.GetRequiredService<CampusCarpoolDbContext>();
+        db.Database.OpenConnection();
+        app.Mapas.AntesDeGeocodificar = () => db.Viagens
             .Where(v => v.Id == viagemId)
-            .ExecuteUpdate(s => s.SetProperty(v => v.Estado, EstadoViagem.Indisponibilizada)));
+            .ExecuteUpdate(s => s.SetProperty(v => v.Estado, EstadoViagem.Indisponibilizada));
 
         using var resposta = await passageiro.PostAsJsonAsync(
             "/api/v1/pedidos",
             new { viagemId, recolha = "Maia", destino = (string?)null });
 
-        await RespostasDeErro.AssertErroAsync(resposta, HttpStatusCode.Conflict, "Viagem indisponível.");
+        await RespostasDeErro.AssertErroAsync(resposta, HttpStatusCode.Conflict, "A viagem já não está ativa.");
         Assert.False(app.NaBaseDeDados(db => db.Participacoes.Any(p => p.ViagemId == viagemId)));
     }
 

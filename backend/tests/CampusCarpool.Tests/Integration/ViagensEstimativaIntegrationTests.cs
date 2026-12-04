@@ -169,7 +169,7 @@ public sealed class ViagensEstimativaIntegrationTests
         }
 
         f.Db.Participacoes.AddRange(passageiros);
-        // Pedidos sem pontos só existem como dados antigos (anteriores ao CHECK de BE-33).
+        // Pedidos sem pontos só existem como dados antigos (anteriores ao CHECK da I112).
         await f.Db.GravarDadosAntigosAsync();
         var handler = new MapasFalsos { MetrosPorSegmento = 30000, SegundosPorSegmento = 1800 };
         var controller = CriarController(f.Db, handler);
@@ -192,7 +192,7 @@ public sealed class ViagensEstimativaIntegrationTests
     public async Task DistanciaEmFalta_NaoInventaEstimativa()
     {
         using var f = new Fixture();
-        // Distância por calcular: NULL (o CHECK CK_Viagens_Medidas recusa 0 km, BE-33).
+        // Distância por calcular: NULL (o CHECK CK_Viagens_Medidas recusa 0 km, I112).
         var viagem = await f.CriarViagemAsync(null);
         var handler = new MapasFalsos { MetrosPorSegmento = 30000, SegundosPorSegmento = 1800 };
         var controller = ComUtilizador(ServicosDeTeste.CriarViagensController(

@@ -18,10 +18,10 @@ public sealed class RepositorioConfirmacoesConta(CampusCarpoolDbContext context)
     }
 
     /// <inheritdoc />
-    public async Task InvalidarAnterioresAsync(Guid utilizadorId, string tokenHashAtual, DateTime agora, CancellationToken ct)
+    public async Task InvalidarAnterioresAsync(Guid utilizadorId, DateTime agora, CancellationToken ct)
     {
         var anteriores = await context.ConfirmacoesConta
-            .Where(c => c.UtilizadorId == utilizadorId && c.ConsumidoEm == null && c.TokenHash != tokenHashAtual)
+            .Where(c => c.UtilizadorId == utilizadorId && c.ConsumidoEm == null)
             .ToListAsync(ct);
 
         foreach (var confirmacao in anteriores)

@@ -2,6 +2,14 @@ name: CampusCarpool Frontend Web CI
 
 on:
   workflow_call:
+    outputs:
+      # I095: «sim» só quando os testes de sistema web chegaram ao fim e passaram todos os testes do
+      # inventário, sem saltos nem filtros, com o registo completo em «Passou». O gate do sistema
+      # completo (sistema-ci.yml) exige este valor, porque um job saltado não conta como falha no
+      # resultado de um workflow chamado: sem esta saída, testes de sistema saltados passariam o gate.
+      testes_sistema:
+        description: '«sim» se os testes de sistema web correram e passaram'
+        value: ${{ jobs.sistema-web.outputs.concluido }}
   workflow_dispatch:
 
 permissions:
@@ -22,6 +30,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend-web/package-lock.json
       - run: npm ci
+      # I089: falha se uma dependência que vai para o browser tiver uma vulnerabilidade alta ou crítica.
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run format:check
       - run: npm run lint
       - run: npm test
@@ -36,3 +46,78 @@ jobs:
             frontend-web/coverage
             frontend-web/dist
           if-no-files-found: warn
+
+  # I095: testes de sistema automáticos do frontend web (I087, Playwright em Chrome).
+  # Só corre se o job anterior passou (needs), para não gastar minutos quando os testes unitários falham.
+  # `npm run e2e` arranca sozinho o anfitrião de teste (API real com SQLite em memória e serviços externos
+  # falsos, sem chaves nem rede) e o frontend compilado; ver frontend-web/e2e/README.md.
+  sistema-web:
+    name: Testes de sistema web
+    needs: frontend-web
+    runs-on: ubuntu-latest
+    # A suite demora cerca de 7 minutos numa máquina local; o resto é instalação e compilação.
+    timeout-minutes: 40
+    outputs:
+      concluido: ${{ steps.fim.outputs.concluido }}
+    defaults:
+      run:
+        working-directory: frontend-web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend-web/package-lock.json
+      # O anfitrião de teste usa o projeto de testes do backend: o mesmo SDK do backend.
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+      # Chrome já instalado no runner, em vez de descarregar o Chromium do Playwright.
+      - name: Usar o Chrome do runner
+        run: |
+          CHROME="$(command -v google-chrome || true)"
+          if [ -z "$CHROME" ]; then
+            echo "Chrome não encontrado no runner."
+            exit 1
+          fi
+          "$CHROME" --version
+          echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npm run e2e:tipos
+      # Compilar o anfitrião num passo próprio: um erro de compilação (por exemplo, depois de uma mudança na
+      # AplicacaoReal do backend) aparece aqui, e o `dotnet run` do Playwright arranca logo a seguir.
+      # Corre a partir de `backend/`, para o `dotnet` escolher o SDK do `backend/global.json` (o Playwright
+      # arranca o anfitrião também a partir daí); a versão fica no log.
+      - name: Compilar o anfitrião de teste
+        working-directory: backend
+        run: |
+          dotnet --version
+          dotnet build ../frontend-web/e2e/anfitriao/AnfitriaoTestes.csproj
+      # Um teste de cada vez, como na execução de referência. Com E2E_EXIGIR_COMPLETA, o passo também falha
+      # se a execução não for completa: um teste saltado, filtrado ou em falta face ao inventário
+      # (e2e/inventario-testes.txt), ou um cenário do registo fora de «Passou» (e2e/verificacao-completa.ts).
+      - name: Correr os testes de sistema
+        run: npm run e2e
+        env:
+          E2E_WORKERS: '1'
+          E2E_EXIGIR_COMPLETA: '1'
+      # Registo dos cenários (CSV), veredicto da verificação, relatório HTML e capturas dos testes que
+      # falharam. Sem traces: na pipeline estão desligados, porque guardariam os tokens de teste.
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: m4-frontend-web-sistema-${{ github.sha }}
+          path: frontend-web/e2e/resultados
+          if-no-files-found: warn
+      # Só chega aqui se todos os passos anteriores passaram. Confirma ainda o veredicto escrito pela
+      # verificação: sem o ficheiro, ou sem «APROVADA» na primeira linha, o job falha e não emite «sim».
+      - name: Marcar os testes de sistema como concluídos
+        id: fim
+        run: |
+          VEREDICTO="$(head -n 1 e2e/resultados/verificacao-completa.txt 2>/dev/null || true)"
+          if [ "$VEREDICTO" != "APROVADA" ]; then
+            echo "Execução dos testes de sistema não aprovada (veredicto: «${VEREDICTO:-sem ficheiro}»)."
+            exit 1
+          fi
+          echo "concluido=sim" >> "$GITHUB_OUTPUT"

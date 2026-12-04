@@ -28,6 +28,9 @@
             </intent-filter>
         </activity>
     <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <!-- Canal dos push mostrados pelo Android com a app em segundo plano (RC26-D1): o mesmo
+             id de PedidosFirebaseService.CANAL, criado no arranque da aplicação. -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="pedidos" />
         <service android:name=".data.remote.PedidosFirebaseService" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter></service>
     </application>
 </manifest>

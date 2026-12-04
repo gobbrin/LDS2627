@@ -54,7 +54,7 @@ public static class BaseDeDadosDeTeste
     }
 
     /// <summary>
-    /// Grava os pedidos alterados como dados antigos, anteriores à migration <c>I112_ModeloDadosV07</c> (BE-33): por
+    /// Grava os pedidos alterados como dados antigos, anteriores à migration <c>I112_ModeloDadosV07</c> (I112): por
     /// exemplo, um pedido sem nenhum ponto, que o m3 aceitava. A migration criou as restrições novas
     /// <c>WITH NOCHECK</c>, por isso essas linhas podem existir numa BD real e o código continua a tratá-las.
     /// </summary>
@@ -74,8 +74,14 @@ public static class BaseDeDadosDeTeste
         await db.Database.ExecuteSqlRawAsync("PRAGMA ignore_check_constraints = OFF");
     }
 
+    /// <summary>Cadeia de ligação da BD SQL Server associada à ligação da fixture; cria a BD na primeira vez.</summary>
     private static string CadeiaDe(SqliteConnection ligacao)
     {
+        // Corre em cada DbContext criado. Uma BD já criada lê-se sem o bloqueio (a tabela aceita leituras em
+        // paralelo): com o bloqueio, um contexto esperava pelo CREATE ou DROP DATABASE de outro teste, que sob carga
+        // demora segundos, e um pedido à espera dos mapas passava o limite de 10 s (504 no I110_150).
+        if (Bases.TryGetValue(ligacao, out var conhecida)) return conhecida;
+
         lock (CriacaoDeBases)
         {
             if (Bases.TryGetValue(ligacao, out var existente)) return existente;
@@ -128,5 +134,24 @@ public sealed class SoSqliteFactAttribute : FactAttribute
     public SoSqliteFactAttribute()
     {
         if (BaseDeDadosDeTeste.EmSqlServer) Skip = "Usa SQL próprio do SQLite.";
+    }
+}
+
+/// <summary>
+/// Teste da <see cref="Integration.AplicacaoReal"/> que só prova alguma coisa em SQL Server (por exemplo, a coluna
+/// <c>Versao</c>, que o SQLite não tem); fica saltado quando a suite corre em SQLite.
+/// </summary>
+/// <remarks>
+/// O <see cref="Integration.SqlServerFactAttribute"/> não chega: só olha para a ligação, e a <c>AplicacaoReal</c> só usa
+/// SQL Server com <see cref="BaseDeDadosDeTeste.VariavelModo"/> a <c>SqlServer</c> (passo «Test on SQL Server» da CI e
+/// <c>scripts/testes-sqlserver.sh</c>). No passo com SQLite da CI a ligação existe, mas a aplicação usaria SQLite.
+/// </remarks>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = false)]
+public sealed class SoSqlServerFactAttribute : FactAttribute
+{
+    public SoSqlServerFactAttribute()
+    {
+        if (!BaseDeDadosDeTeste.EmSqlServer)
+            Skip = $"Só em SQL Server: definir {BaseDeDadosDeTeste.VariavelModo}=SqlServer e {Integration.SqlServerFactAttribute.VariavelLigacao}.";
     }
 }

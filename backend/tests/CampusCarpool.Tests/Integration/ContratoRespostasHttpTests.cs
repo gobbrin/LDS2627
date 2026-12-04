@@ -176,8 +176,8 @@ public sealed class ContratoRespostasHttpTests : IDisposable
         var detalhes = await JsonAsync(HttpStatusCode.OK, HttpMethod.Get, $"/api/v1/viagens/{viagemId}", passageiro.Id);
         AssertCampos(
             detalhes,
-            "id", "origem", "destino", "partidaEm", "lugaresDisponiveis", "estado", "distanciaKm", "duracaoMinutos",
-            "condutorId", "condutor", "pontosAdicionais", "estimativaCusto", "estimativaIndisponivelMotivo");
+            "id", "origem", "destino", "partidaEm", "lugaresDisponiveis", "lugaresOferecidos", "estado", "distanciaKm", "duracaoMinutos",
+            "condutorId", "condutor", "pontosAdicionais", "estimativaCusto", "estimativaIndisponivelMotivo", "minhaParticipacao");
 
         var pesquisa = await JsonAsync(HttpStatusCode.OK, HttpMethod.Get, "/api/v1/pesquisa/viagens", passageiro.Id);
         AssertCampos(pesquisa, "total", "pagina", "tamanho", "viagens");
@@ -199,13 +199,19 @@ public sealed class ContratoRespostasHttpTests : IDisposable
         using var aceite = await EnviarAsync(HttpMethod.Post, $"/api/v1/participacoes/{pedido.GetProperty("id").GetString()}/aceitar", condutor.Id);
         Assert.Equal(HttpStatusCode.NoContent, aceite.StatusCode);
 
+        // O passageiro aceite vê o seu pedido no detalhe: o JSON aninhado tem `id` e `estado`.
+        var comPedido = await JsonAsync(HttpStatusCode.OK, HttpMethod.Get, $"/api/v1/viagens/{viagemId}", passageiro.Id);
+        var minha = comPedido.GetProperty("minhaParticipacao");
+        AssertCampos(minha, "id", "estado");
+        Assert.Equal("Aceite", minha.GetProperty("estado").GetString());
+
         var rota = await JsonAsync(HttpStatusCode.OK, HttpMethod.Get, $"/api/v1/rotas/viagens/{viagemId}", passageiro.Id);
         AssertCampos(
             rota,
             "viagemId", "participacoesAceites", "pontosOrdenados", "segmentos", "distanciaTotalKm",
             "duracaoTotalMinutos", "estimativaCusto", "geometria", "geometriaAproximada");
 
-        // I112 (BE-06): DTOs próprios; o ponto não leva a participação e o troço refere os pontos pela ordem.
+        // I112: DTOs próprios; o ponto não leva a participação e o troço refere os pontos pela ordem.
         AssertCampos(rota.GetProperty("pontosOrdenados")[0], "ordem", "tipo", "local", "latitude", "longitude");
         AssertCampos(rota.GetProperty("segmentos")[0], "deOrdem", "ateOrdem", "distanciaKm", "duracaoMinutos");
     }
@@ -286,7 +292,7 @@ public sealed class ContratoRespostasHttpTests : IDisposable
 
     [Fact]
     /// <summary>
-    /// WEB-01/MOB-01: a simulação da alteração responde com os mesmos campos de <c>GET /rotas/viagens/{id}</c>, para os
+    /// A simulação da alteração responde com os mesmos campos de <c>GET /rotas/viagens/{id}</c>, para os
     /// frontends usarem o mesmo modelo e o mesmo mapa na rota guardada e na simulada.
     /// </summary>
     public async Task I112_07_SimularAlteracao_TemOsCamposDaRotaDaViagem()
@@ -449,7 +455,7 @@ public sealed class ContratoRespostasHttpTests : IDisposable
     }
 
     [Fact]
-    /// <summary>BE-10: perfil próprio, perfil público e ligações externas.</summary>
+    /// <summary>Perfil próprio, perfil público e ligações externas.</summary>
     public async Task I112_02_Utilizadores_MantemOsCamposDasRespostas()
     {
         var ligacao = await JsonAsync(
@@ -481,7 +487,7 @@ public sealed class ContratoRespostasHttpTests : IDisposable
     }
 
     [Fact]
-    /// <summary>BE-10: listas do condutor (viagens, pedidos, passageiros) e simulação.</summary>
+    /// <summary>Listas do condutor (viagens, pedidos, passageiros) e simulação.</summary>
     public async Task I112_03_ViagensDoCondutor_MantemOsCamposDasRespostas()
     {
         var viagemId = (await CriarViagemAsync()).GetProperty("id").GetString()!;
@@ -516,7 +522,7 @@ public sealed class ContratoRespostasHttpTests : IDisposable
             "distanciaOriginalKm", "duracaoOriginalMinutos", "distanciaSimuladaKm", "duracaoSimuladaMinutos",
             "desvioDistanciaKm", "desvioDuracaoMinutos", "ordemOriginal", "ordemSimulada", "rotaSimulada");
 
-        // BE-35 / D-2: a rota simulada tem o formato de GET /rotas/viagens/{id}, com coordenadas e linha.
+        // A rota simulada tem o formato de GET /rotas/viagens/{id}, com coordenadas e linha.
         AssertCampos(
             simulacao.GetProperty("rotaSimulada"),
             "viagemId", "participacoesAceites", "pontosOrdenados", "segmentos", "distanciaTotalKm",
@@ -532,7 +538,7 @@ public sealed class ContratoRespostasHttpTests : IDisposable
     }
 
     [Fact]
-    /// <summary>BE-10: geocodificação e histórico.</summary>
+    /// <summary>Geocodificação e histórico.</summary>
     public async Task I112_04_GeocodificacaoEHistorico_MantemOsCamposDasRespostas()
     {
         var coordenadas = await JsonAsync(HttpStatusCode.OK, HttpMethod.Get, "/api/v1/rotas/geocodificar?texto=Porto", condutor.Id);
@@ -558,7 +564,7 @@ public sealed class ContratoRespostasHttpTests : IDisposable
     }
 
     [Fact]
-    /// <summary>BE-10: criar, alterar e consultar avaliações.</summary>
+    /// <summary>Criar, alterar e consultar avaliações.</summary>
     public async Task I112_05_Avaliacoes_MantemOsCamposDasRespostas()
     {
         var viagemId = CriarViagemConcluidaComPassageiro();
@@ -583,14 +589,14 @@ public sealed class ContratoRespostasHttpTests : IDisposable
         AssertCampos(minha, "classificacao", "data");
 
         var consulta = await JsonAsync(HttpStatusCode.OK, HttpMethod.Get, $"/api/v1/avaliacoes/utilizadores/{condutor.Id}", passageiro.Id);
-        // BE-43: só a média e o contador, com os nomes do perfil; sem lista nem autor.
+        // Só a média e o contador, com os nomes do perfil; sem lista nem autor.
         AssertCampos(consulta, "classificacaoMedia", "totalAvaliacoes");
     }
 
     [Fact]
-    /// <summary>BE-10: os erros previstos de 403, 404 e 409 (via <c>Resultado</c>) trazem só <c>{ erro }</c>.</summary>
+    /// <summary>Os erros previstos de 403, 404 e 409 (via <c>Resultado</c>) trazem só <c>{ erro }</c>.</summary>
     /// <remarks>
-    /// Os 409 de concorrência, 500, 404 de rota, 405 e 415 também saem em <c>{ erro }</c> (BE-08, ver
+    /// Os 409 de concorrência, 500, 404 de rota, 405 e 415 também saem em <c>{ erro }</c> (I112, ver
     /// <c>PipelineHttpTests</c>); o 401 não tem corpo (exceção documentada no contrato).
     /// </remarks>
     public async Task I112_06_ErrosPrevistos_TemSoOCampoErro()
@@ -609,6 +615,30 @@ public sealed class ContratoRespostasHttpTests : IDisposable
         var duplicado = await JsonAsync(HttpStatusCode.Conflict, HttpMethod.Post, "/api/v1/pedidos", passageiro.Id, corpoDoPedido);
         AssertCampos(duplicado, "erro");
         Assert.Equal("Já existe um pedido ou participação ativa nesta viagem.", duplicado.GetProperty("erro").GetString());
+    }
+
+    [Fact]
+    /// <summary>
+    /// RC24-D2: os 409 dos pedidos dizem a causa, sempre em <c>{ erro }</c>. Aceitar outra vez um pedido aceite e
+    /// cancelar outra vez um pedido cancelado dão mensagens próprias, não a mensagem geral do m3.
+    /// </summary>
+    public async Task I112_145_ConflitosDosPedidos_DizemACausa()
+    {
+        var viagemId = (await CriarViagemAsync()).GetProperty("id").GetString()!;
+        var participacaoId = await AceitarPassageiroAsync(viagemId);
+
+        var aceiteOutraVez = await JsonAsync(
+            HttpStatusCode.Conflict, HttpMethod.Post, $"/api/v1/participacoes/{participacaoId}/aceitar", condutor.Id);
+        AssertCampos(aceiteOutraVez, "erro");
+        Assert.Equal("O pedido já foi aceite.", aceiteOutraVez.GetProperty("erro").GetString());
+
+        using (var cancelado = await EnviarAsync(HttpMethod.Post, $"/api/v1/participacoes/{participacaoId}/cancelar", passageiro.Id))
+            Assert.Equal(HttpStatusCode.NoContent, cancelado.StatusCode);
+
+        var canceladoOutraVez = await JsonAsync(
+            HttpStatusCode.Conflict, HttpMethod.Post, $"/api/v1/participacoes/{participacaoId}/cancelar", passageiro.Id);
+        AssertCampos(canceladoOutraVez, "erro");
+        Assert.Equal("O pedido já foi cancelado.", canceladoOutraVez.GetProperty("erro").GetString());
     }
 
     [Fact]

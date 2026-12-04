@@ -11,7 +11,7 @@ using Xunit;
 namespace CampusCarpool.Tests.Integration;
 
 /// <summary>
-/// Simulação da alteração de origem ou destino (<c>SimulacaoDeAlteracaoService.SimularAlteracaoAsync</c>, WEB-01, MOB-01): o mesmo
+/// Simulação da alteração de origem ou destino (<c>SimulacaoDeAlteracaoService.SimularAlteracaoAsync</c>, I112): o mesmo
 /// cálculo do PUT, com as paragens dos passageiros aceites e o custo, sem gravar nada; desde a D-2, com a linha da HERE.
 /// </summary>
 /// <remarks>
@@ -215,7 +215,7 @@ public sealed class SimularAlteracaoViagemTests : IDisposable
     }
 
     [Fact]
-    /// <summary>R-B01: com os mesmos locais devolve a rota guardada (com a linha da HERE), sem chamar os mapas.</summary>
+    /// <summary>Com os mesmos locais devolve a rota guardada (com a linha da HERE), sem chamar os mapas.</summary>
     public async Task SimularAlteracao_MesmosLocais_DevolveARotaGuardadaSemChamarOsMapas()
     {
         var viagemId = await CriarViagemAsync();
@@ -267,7 +267,7 @@ public sealed class SimularAlteracaoViagemTests : IDisposable
         var simulada = await SimularAsync(viagemId, condutor.Id, null, "Guimarães");
 
         Assert.Equal(TipoErro.Conflito, simulada.Erro?.Tipo);
-        Assert.Equal("Viagem não editável.", simulada.Erro?.Mensagem);
+        Assert.Equal("A viagem já partiu ou já não está ativa: não pode ser alterada.", simulada.Erro?.Mensagem);
     }
 
     [Fact]

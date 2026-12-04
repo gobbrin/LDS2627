@@ -14,6 +14,7 @@ import { NotificacaoUiService } from '../../core/notificacao-ui.service';
 import { SessaoService } from '../../core/sessao.service';
 import { InicioPage } from '../inicio/inicio.page';
 import { LoginPage } from './login.page';
+import { alertasDeCampo, descricaoDoFoco } from '../../../testing/acessibilidade';
 
 describe('I070 — início de sessão', () => {
   const base = 'http://localhost:5100/api/v1';
@@ -89,6 +90,35 @@ describe('I070 — início de sessão', () => {
       submeter(pagina);
       expect(ui.mensagem()).toBeNull();
       recusar(401, 'Credenciais inválidas.');
+    });
+  });
+
+  describe('validação no cliente', () => {
+    it('RC21-11: sem palavra-passe, o foco vai para esse campo e nada é enviado', async () => {
+      const { harness, pagina, raiz } = await abrir();
+      pagina.formulario.setValue({ email: EMAIL, password: '' });
+      raiz.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+      pagina.entrar();
+      harness.detectChanges();
+      http.expectNone(urlLogin);
+      expect(document.activeElement?.id).toBe('password');
+      // RC28-05: o erro de campo não é um alerta; é lido com o campo focado.
+      expect(alertasDeCampo(raiz)).toBe(0);
+      expect(descricaoDoFoco()).toContain('Indica a tua palavra-passe');
+    });
+
+    it('RC21-13: um email colado com espaços nas pontas segue sem eles', async () => {
+      const { harness, pagina, raiz } = await abrir();
+      const campo = raiz.querySelector<HTMLInputElement>('#email')!;
+      // O browser tira os espaços das pontas num campo type="email" (HTML, value sanitization).
+      campo.value = `  ${EMAIL}  `;
+      campo.dispatchEvent(new Event('input'));
+      pagina.formulario.controls.password.setValue('Palavra1');
+      harness.detectChanges();
+      pagina.entrar();
+      const pedido = http.expectOne(urlLogin);
+      expect(pedido.request.body).toEqual({ email: EMAIL, password: 'Palavra1' });
+      pedido.flush({ erro: 'Credenciais inválidas.' }, { status: 401, statusText: 'Erro' });
     });
   });
 

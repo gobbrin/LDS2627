@@ -2,11 +2,16 @@ package pt.ipca.g15.campuscarpool
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -112,13 +117,6 @@ class EcrasTest {
         assertEquals("ana@exemplo.test" to "Segredo123", recebidas)
     }
 
-    @Test fun loginMostraErrosPorCampo() {
-        val campos = mapOf("email" to listOf("Email inválido"), "Password" to listOf("Obrigatória"))
-        mostrar { Login(EstadoLogin(campos = campos)) }
-        existe("Email inválido")
-        existe("Obrigatória")
-    }
-
     @Test fun loginOcupadoIndicaProgresso() {
         mostrar { Login(EstadoLogin(ocupado = true)) }
         compose.onNodeWithText("A entrar…").assertIsNotEnabled()
@@ -190,11 +188,11 @@ class EcrasTest {
         existe("Enviámos uma ligação.")
     }
 
-    @Test fun registoSemEmailOfereceNovaLigacao() {
+    @Test fun registoConcluidoOfereceNovaLigacao() {
         var pedido: String? = null
-        val estado = EstadoRegisto(emailNaoEnviado = "O email falhou.", email = "ana@ipca.pt")
+        val estado = EstadoRegisto(concluido = "Verifica o email.", email = "ana@ipca.pt")
         mostrar { Registo(estado, pedirLigacao = { pedido = it }) }
-        existe("Falta a confirmação")
+        existe("Verifica o email.")
         clicar("Pedir nova ligação de confirmação")
         assertEquals("ana@ipca.pt", pedido)
     }
@@ -385,5 +383,71 @@ class EcrasTest {
         mostrar { Editar(EstadoPerfil(perfil = perfilDeTeste.copy(ligacoesExternas = cinco))) }
         compose.onNodeWithTag("ligacao-url").assertDoesNotExist()
         existe("Atingiste o máximo de ligações (5). Remove uma para acrescentar outra.")
+    }
+
+    // RC4 de F001 (9-m4/51-rc2-f001.md): acessibilidade e textos do perfil.
+
+    private val cabecalho = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+
+    @Test fun rc2101TitulosSaoCabecalhosParaOTalkBack() {
+        mostrar { Registo() }
+        compose.onNodeWithText("Cria a tua conta").assert(cabecalho)
+    }
+
+    @Test fun rc2101TituloDoInicioECabecalho() {
+        mostrar { InicioScreen(false, {}, {}, {}, {}, {}, false) }
+        compose.onNodeWithText("O caminho para o campus faz-se em companhia.").assert(cabecalho)
+    }
+
+    // RC28-12 em F001: os subtítulos (`Subtitulo`) também são cabeçalhos para o TalkBack.
+
+    @Test fun rc2812NomeDaAplicacaoNoInicioECabecalho() {
+        mostrar { InicioScreen(false, {}, {}, {}, {}, {}, false) }
+        compose.onNodeWithText("Campus Carpool").assert(cabecalho)
+    }
+
+    @Test fun rc2812NomeELigacoesDoPerfilSaoCabecalhos() {
+        mostrar { PerfilScreen(EstadoPerfil(perfil = perfilDeTeste), {}, {}, {}, {}) }
+        compose.onNodeWithText("Ana").assert(cabecalho)
+        compose.onNodeWithText("Ligações externas").assert(cabecalho)
+    }
+
+    @Test fun rc2812LigacoesNaEdicaoDoPerfilSaoCabecalho() {
+        mostrar { Editar(EstadoPerfil(perfil = perfilDeTeste)) }
+        compose.onNodeWithText("Ligações externas").assert(cabecalho)
+    }
+
+    @Test fun rc2102ErroDeCampoEUmaRegiaoViva() {
+        mostrar { Registo(EstadoRegisto(erros = mapOf("email" to "Indica um email válido."))) }
+        compose.onNode(
+            hasText("Indica um email válido.") and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion),
+            useUnmergedTree = true
+        ).assertExists()
+    }
+
+    @Test fun rc2107RemoverDizQueLigacaoRemove() {
+        mostrar { Editar(EstadoPerfil(perfil = perfilDeTeste)) }
+        compose.onNodeWithContentDescription("Remover Portefólio", useUnmergedTree = true)
+            .assertExists()
+        clicar("Remover")
+        compose.onNodeWithContentDescription("Remover Portefólio", useUnmergedTree = true)
+            .assertExists()
+    }
+
+    @Test fun rc2108PerfilMostraONumeroDeAvaliacoes() {
+        mostrar { PerfilScreen(EstadoPerfil(perfil = perfilDeTeste), {}, {}, {}, {}) }
+        compose.onNodeWithText("(2 avaliações)", substring = true).assertExists()
+    }
+
+    @Test fun rc2108UmaAvaliacaoNoSingular() {
+        val publico = perfilPublicoDeTeste.copy(classificacaoMedia = 5.0, totalAvaliacoes = 1)
+        mostrar { PerfilPublicoScreen(EstadoPerfilPublico(perfil = publico), {}, {}) }
+        compose.onNodeWithText("(1 avaliação)", substring = true).assertExists()
+    }
+
+    @Test fun rc2109InstituicaoVaziaNoFeminino() {
+        mostrar { PerfilScreen(EstadoPerfil(perfil = perfilDeTeste), {}, {}, {}, {}) }
+        existe("Instituição: Não indicada")
     }
 }

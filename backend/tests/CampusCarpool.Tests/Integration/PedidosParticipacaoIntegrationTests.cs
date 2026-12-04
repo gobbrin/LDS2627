@@ -307,7 +307,7 @@ public sealed class PedidosParticipacaoIntegrationTests
             new(viagem.Id, "Maia", null),
             default);
 
-        RespostasDeErro.AssertErro(resultado, 409, "Viagem indisponível.");
+        RespostasDeErro.AssertErro(resultado, 409, "A viagem já não está ativa.");
     }
 
     [Fact]
@@ -328,7 +328,7 @@ public sealed class PedidosParticipacaoIntegrationTests
             new(viagem.Id, "Maia", null),
             default);
 
-        RespostasDeErro.AssertErro(resultado, 409, "Viagem indisponível.");
+        RespostasDeErro.AssertErro(resultado, 409, "A viagem já partiu.");
     }
 
     [Fact]
@@ -403,7 +403,7 @@ public sealed class PedidosParticipacaoIntegrationTests
             Estado = EstadoParticipacao.Aceite
         });
 
-        // A aceitação ocupa o lugar na viagem: a capacidade lê-se de LugaresDisponiveis (BE-16).
+        // A aceitação ocupa o lugar na viagem: a capacidade lê-se de LugaresDisponiveis (I112).
         viagem.OcuparLugar();
 
         await f.Db.SaveChangesAsync();
@@ -439,7 +439,7 @@ public sealed class PedidosParticipacaoIntegrationTests
 
     [Fact]
     /// <summary>
-    /// P-19 e BE-03: uma recolha com o texto da origem da viagem usa as coordenadas guardadas; sem pontos novos, o
+    /// P-19 e I112: uma recolha com o texto da origem da viagem usa as coordenadas guardadas; sem pontos novos, o
     /// pedido não depende do Serviço de Mapas (aqui em falha).
     /// </summary>
     public async Task I112_18_RecolhaIgualAOrigem_NaoChamaOsMapas()
@@ -484,7 +484,7 @@ public sealed class PedidosParticipacaoIntegrationTests
     [InlineData(null, "PORTO", "O destino não pode ser a origem da viagem.")]        // RF-F004-21 (texto).
     [InlineData("Maia", "maia", "A recolha e o destino não podem ser o mesmo local.")] // RF-F004-18 (texto).
     [InlineData("Maia", "Mesmo sítio da Maia", "A recolha e o destino não podem ser o mesmo local.")] // RF-F004-18: coordenadas iguais.
-    /// <summary>DEF-BE-015: recusa pontos no mesmo local, pelo texto e pelas coordenadas (D-008), com uma mensagem por regra (BE-15).</summary>
+    /// <summary>DEF-BE-015: recusa pontos no mesmo local, pelo texto e pelas coordenadas (D-008), com uma mensagem por regra (I112).</summary>
     public async Task I110_27_PontosNoMesmoLocal_Devolve400(string? recolha, string? destino, string mensagem)
     {
         using var f = new Fixture();

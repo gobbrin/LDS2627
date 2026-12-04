@@ -10,7 +10,7 @@ using Xunit;
 namespace CampusCarpool.Tests.Integration;
 
 /// <summary>
-/// Limite de 10 s de P-19 por operação (BE-11) e tamanho máximo dos textos enviados ao Serviço de Mapas (BE-30).
+/// Limite de 10 s de P-19 por operação (I112) e tamanho máximo dos textos enviados ao Serviço de Mapas (I112).
 /// </summary>
 /// <remarks>SQLite em memória com os serviços reais; OpenRouteService pelo <see cref="MapasFalsos"/>.</remarks>
 public sealed class LimiteMapasTests : IDisposable
@@ -52,7 +52,7 @@ public sealed class LimiteMapasTests : IDisposable
         Assert.Empty(await db.Viagens.ToListAsync());
     }
 
-    /// <summary>BE-30: um texto com mais de 200 caracteres é recusado sem chamar os mapas.</summary>
+    /// <summary>Um texto com mais de 200 caracteres é recusado sem chamar os mapas.</summary>
     [Fact]
     public async Task I112_24_GeocodificarTextoComMaisDe200Caracteres_Devolve400SemChamarOsMapas()
     {
@@ -64,7 +64,7 @@ public sealed class LimiteMapasTests : IDisposable
         Assert.Equal(0, mapas.ChamadasGeocodificacao);
     }
 
-    /// <summary>BE-30: o mesmo limite na origem e no destino da rota calculada.</summary>
+    /// <summary>O mesmo limite na origem e no destino da rota calculada.</summary>
     [Theory]
     [InlineData(201, 5, "A origem tem no máximo 200 caracteres.")]
     [InlineData(5, 201, "O destino tem no máximo 200 caracteres.")]

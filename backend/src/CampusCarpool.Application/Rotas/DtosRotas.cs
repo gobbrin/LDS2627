@@ -1,6 +1,6 @@
 namespace CampusCarpool.Application.Rotas;
 
-// Respostas da API de rotas (BE-06): tipos próprios, sem tipos do Domain nem da integração. O modelo interno
+// Respostas da API de rotas (I112): tipos próprios, sem tipos do Domain nem da integração. O modelo interno
 // (ResultadoRotaComPontos, SegmentoRota, PontoRota) está em ModeloRota.cs; a conversão faz-se em RespostasDaRota.
 
 /// <summary>Par de coordenadas devolvido ao cliente (<c>GET /rotas/geocodificar</c> e <see cref="RotaCalculada"/>).</summary>
@@ -8,7 +8,7 @@ public sealed record CoordenadasResposta(decimal Latitude, decimal Longitude);
 
 /// <summary>Ponto da rota, tal como o cliente o vê (RF-F008-03).</summary>
 /// <remarks>
-/// Não leva o id da participação: cada passageiro veria as participações dos outros (BE-06). O cliente identifica a
+/// Não leva o id da participação: cada passageiro veria as participações dos outros (I112). O cliente identifica a
 /// sua recolha pelo <c>Local</c>, que é o texto que indicou no pedido.
 /// </remarks>
 /// <param name="Ordem">Posição na rota, a começar em 0 (a origem).</param>

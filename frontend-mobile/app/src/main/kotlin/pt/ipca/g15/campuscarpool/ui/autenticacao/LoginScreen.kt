@@ -1,6 +1,7 @@
 package pt.ipca.g15.campuscarpool.ui.autenticacao
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,6 +22,7 @@ import pt.ipca.g15.campuscarpool.ui.EcraDeslocavel
 import pt.ipca.g15.campuscarpool.ui.MensagemErro
 import pt.ipca.g15.campuscarpool.ui.Titulo
 
+/** Ecrã de entrada (RF-F001-10); no 403 oferece pedir nova ligação de confirmação. */
 @Composable fun LoginScreen(
     estado: EstadoLogin,
     entrar: (String, String) -> Unit,
@@ -38,16 +40,7 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
     EcraDeslocavel {
         Titulo(stringResource(R.string.entrar))
         estado.emailPorConfirmar?.let { porConfirmar ->
-            Column {
-                MensagemErro(estado.erro)
-                Text(stringResource(R.string.conta_por_confirmar))
-                Button(onClick = { pedirLigacao(porConfirmar) }, enabled = !ocupado) {
-                    Text(stringResource(R.string.pedir_nova_ligacao))
-                }
-                TextButton(onClick = confirmarConta, enabled = !ocupado) {
-                    Text(stringResource(R.string.ja_tenho_ligacao))
-                }
-            }
+            ContaPorConfirmar(estado.erro, !ocupado, { pedirLigacao(porConfirmar) }, confirmarConta)
         }
         CampoTexto(
             email,
@@ -55,8 +48,7 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
             stringResource(R.string.email),
             "login-email",
             !ocupado,
-            estado.campoErro("email"),
-            KeyboardType.Email
+            teclado = KeyboardType.Email
         )
         CampoTexto(
             password,
@@ -64,8 +56,7 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
             stringResource(R.string.password),
             "login-password",
             !ocupado,
-            estado.campoErro("password"),
-            KeyboardType.Password,
+            teclado = KeyboardType.Password,
             oculto = true
         )
         if (estado.emailPorConfirmar == null) MensagemErro(estado.erro)
@@ -75,7 +66,7 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
                 entrar(email, password)
             },
             enabled = !ocupado && email.isNotBlank() && password.isNotBlank(),
-            modifier = Modifier.testTag("login-submit")
+            modifier = Modifier.fillMaxWidth().testTag("login-submit")
         ) {
             Text(stringResource(if (ocupado) R.string.a_entrar else R.string.entrar))
         }
@@ -91,7 +82,25 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
     }
 }
 
-private fun EstadoLogin.campoErro(nome: String): String? {
-    val maiuscula = nome.replaceFirstChar(Char::uppercase)
-    return (campos[nome] ?: campos[maiuscula])?.joinToString(" ")
+/**
+ * Bloco do 403 (conta por confirmar, RF-F001-13): o erro da API, o pedido de uma nova ligação
+ * para o email da tentativa (RF-F001-21) e a entrada da ligação que já se tem.
+ */
+@Composable
+private fun ContaPorConfirmar(
+    erro: String?,
+    ativo: Boolean,
+    pedirLigacao: () -> Unit,
+    confirmarConta: () -> Unit
+) {
+    Column {
+        MensagemErro(erro)
+        Text(stringResource(R.string.conta_por_confirmar))
+        Button(onClick = pedirLigacao, enabled = ativo) {
+            Text(stringResource(R.string.pedir_nova_ligacao))
+        }
+        TextButton(onClick = confirmarConta, enabled = ativo) {
+            Text(stringResource(R.string.ja_tenho_ligacao))
+        }
+    }
 }

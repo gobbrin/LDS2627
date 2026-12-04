@@ -55,7 +55,7 @@ public sealed class SimulacaoDeAlteracaoService(
 
         var aceites = await participacoes.ListarPorViagemAsync(viagemId, EstadoParticipacao.Aceite, ct);
 
-        // R-B01: com os mesmos locais, a rota simulada é a guardada; os mapas só se chamam se ela estiver por recalcular.
+        // Com os mesmos locais, a rota simulada é a guardada; os mapas só se chamam se ela estiver por recalcular.
         ResultadoRotaComPontos? rota = RotaGuardada.Ler(viagem);
         bool locaisMudam = !RegraMesmoLocal.MesmoTexto(novaOrigem, viagem.Origem) || !RegraMesmoLocal.MesmoTexto(novoDestino, viagem.Destino);
 

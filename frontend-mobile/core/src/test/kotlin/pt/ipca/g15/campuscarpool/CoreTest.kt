@@ -20,6 +20,7 @@ import org.junit.Test
 import pt.ipca.g15.campuscarpool.data.remote.ApiFactory
 import pt.ipca.g15.campuscarpool.data.remote.ApiService
 import pt.ipca.g15.campuscarpool.data.remote.ErrosApi
+import pt.ipca.g15.campuscarpool.data.remote.RotaDaViagem
 import pt.ipca.g15.campuscarpool.data.repository.AutenticacaoRepository
 import pt.ipca.g15.campuscarpool.data.repository.PerfilRepository
 import pt.ipca.g15.campuscarpool.data.session.SessaoManager
@@ -28,6 +29,7 @@ import pt.ipca.g15.campuscarpool.domain.model.AtualizarPerfilPedido
 import pt.ipca.g15.campuscarpool.domain.model.ConfirmarPedido
 import pt.ipca.g15.campuscarpool.domain.model.Credenciais
 import pt.ipca.g15.campuscarpool.domain.model.DadosViagem
+import pt.ipca.g15.campuscarpool.domain.model.LocaisDaViagem
 import pt.ipca.g15.campuscarpool.domain.model.NovaLigacaoPedido
 import pt.ipca.g15.campuscarpool.domain.model.PerfilProprio
 import pt.ipca.g15.campuscarpool.domain.model.ReenviarConfirmacaoPedido
@@ -85,11 +87,15 @@ internal class ApiFalsa : ApiService {
     override suspend fun removerLigacao(ligacaoId: String) = naoUsado()
     override suspend fun perfilPublico(id: String) = naoUsado()
     override suspend fun criarViagem(dados: DadosViagem) = naoUsado()
-    override suspend fun minhasViagens() = naoUsado()
+    override suspend fun minhasViagens(pagina: Int, tamanho: Int) = naoUsado()
     override suspend fun viagem(id: String) = naoUsado()
     override suspend fun alterarViagem(id: String, dados: DadosViagem) = naoUsado()
     override suspend fun indisponibilizarViagem(id: String) = naoUsado()
-    private fun naoUsado(): Nothing = error("Coberto em F001Test e F002Test.")
+    override suspend fun concluirViagem(id: String) = naoUsado()
+    override suspend fun rotaDaViagem(id: String): Response<RotaDaViagem> = naoUsado()
+    override suspend fun simularAlteracao(id: String, locais: LocaisDaViagem) = naoUsado()
+    private fun naoUsado(): Nothing =
+        error("Coberto em F001Test, F002Test e SimularAlteracaoContratoTest.")
 }
 internal fun <T> erro(status: Int): Response<T> = Response.error(
     status,
@@ -183,21 +189,14 @@ class ErrosTest {
         )
     }
 
-    @Test fun interpretaCamposProblemDetails() {
-        val r = ErrosApi.resposta(
-            400,
-            "{\"detail\":\"Inválido\",\"errors\":{\"Email\":[\"Obrigatório\"]}}"
+    @Test fun corpoSemErroOuNaoJsonDaMensagemGenerica() {
+        // 401 sem corpo (JwtBearer), HTML de um proxy e o formato antigo do ProblemDetails.
+        assertEquals(ErrosApi.mensagemGenerica(401), ErrosApi.resposta(401, "").mensagem)
+        assertEquals(ErrosApi.mensagemGenerica(429), ErrosApi.resposta(429, "<html/>").mensagem)
+        assertEquals(
+            ErrosApi.mensagemGenerica(400),
+            ErrosApi.resposta(400, "{\"detail\":\"Inválido\"}").mensagem
         )
-        assertEquals(listOf("Obrigatório"), r.campos["Email"])
-    }
-
-    @Test fun interpretaFormatoHistorico() {
-        val r = ErrosApi.resposta(
-            400,
-            "{\"erro\":{\"mensagem\":\"Inválido\",\"campos\":{\"nome\":\"Obrigatório\"}}}"
-        )
-        assertEquals("Inválido", r.mensagem)
-        assertEquals(listOf("Obrigatório"), r.campos["nome"])
     }
 
     @Test fun naoExibeDetalhesInternos() {

@@ -122,7 +122,7 @@ public sealed class ParticipacaoTests
         Assert.Equal(EstadoParticipacao.Cancelada, participacao.Estado);
     }
 
-    /// <summary>BE-16, P-20: o pedido criado pela fábrica fica pendente, com os textos aparados.</summary>
+    /// <summary>P-20: o pedido criado pela fábrica fica pendente, com os textos aparados.</summary>
     [Fact]
     public void Pedir_SoComRecolha_FicaPendenteComOTextoAparado()
     {
@@ -136,7 +136,7 @@ public sealed class ParticipacaoTests
         Assert.Equal(Agora, pedido.CriadoEm);
     }
 
-    /// <summary>BE-16, P-20: sem pontos, ponto vazio ou ponto sem coordenadas são recusados pela entidade.</summary>
+    /// <summary>P-20: sem pontos, ponto vazio ou ponto sem coordenadas são recusados pela entidade.</summary>
     [Fact]
     public void Pedir_PontosInvalidos_ERecusado()
     {

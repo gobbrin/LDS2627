@@ -12,10 +12,10 @@ import pt.ipca.g15.campuscarpool.domain.model.LigacaoApp
 import pt.ipca.g15.campuscarpool.domain.model.Resultado
 import pt.ipca.g15.campuscarpool.domain.model.Sessao
 
+/** Estado do ecrã de entrada e dos avisos gerais da sessão. */
 data class EstadoLogin(
     val ocupado: Boolean = false,
     val erro: String? = null,
-    val campos: Map<String, List<String>> = emptyMap(),
     /** Preenchido no 403: o email da tentativa, para pedir nova ligação (UC-F001-04, E2). */
     val emailPorConfirmar: String? = null,
     val aviso: String? = null,
@@ -57,13 +57,13 @@ class LoginViewModel(
         }
     }
 
+    /** Inicia sessão (RF-F001-10); no 403 guarda o email para pedir nova ligação de confirmação. */
     fun entrar(email: String, password: String) {
         if (atual.value.ocupado) return
         atual.update {
             it.copy(
                 ocupado = true,
                 erro = null,
-                campos = emptyMap(),
                 emailPorConfirmar = null,
                 aviso = null
             )
@@ -75,7 +75,6 @@ class LoginViewModel(
                     atual.update {
                         it.copy(
                             erro = r.mensagem,
-                            campos = r.campos,
                             emailPorConfirmar = email.trim().takeIf { r.status == 403 }
                         )
                     }
@@ -86,6 +85,7 @@ class LoginViewModel(
         }
     }
 
+    /** Termina a sessão (RF-F001-12) e mostra o aviso do resultado. */
     fun terminarSessao() {
         if (atual.value.ocupado) return
         atual.update { it.copy(ocupado = true) }
@@ -102,20 +102,26 @@ class LoginViewModel(
         }
     }
 
+    /** Apaga o erro do ecrã de entrada (ao sair dele). */
     fun limparErroEntrada() = atual.update {
-        it.copy(erro = null, campos = emptyMap(), emailPorConfirmar = null)
+        it.copy(erro = null, emailPorConfirmar = null)
     }
 
+    /** Mostra um aviso geral no topo (por exemplo, «Perfil atualizado.»). */
     fun mostrarAviso(mensagem: String) = atual.update { it.copy(aviso = mensagem) }
 
+    /** Fecha o aviso geral. */
     fun limparAviso() = atual.update { it.copy(aviso = null) }
 
+    /** A navegação já abriu a entrada depois de a sessão terminar. */
     fun consumirIdaParaEntrada() = atual.update { it.copy(irParaEntrada = false) }
 
+    /** Guarda a ligação externa recebida até a navegação a poder abrir. */
     fun abrirLigacao(destino: LigacaoApp) {
         ligacao.value = destino
     }
 
+    /** A navegação já abriu a ligação pendente. */
     fun consumirLigacao() {
         ligacao.value = null
     }

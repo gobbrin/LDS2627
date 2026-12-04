@@ -1,8 +1,12 @@
 using System.Security.Claims;
 using CampusCarpool.Api.Controllers;
+using CampusCarpool.Application.Abstractions.Persistence;
+using CampusCarpool.Application.Avaliacoes;
+using CampusCarpool.Application.Comum;
 using CampusCarpool.Application.Identidade;
 using CampusCarpool.Domain.Entities;
 using CampusCarpool.Infrastructure.Persistence;
+using CampusCarpool.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -95,5 +99,49 @@ public sealed class LigacoesExternasTests : IDisposable
 
         Assert.IsType<NoContentResult>(await Controller(dono.Id).RemoverLigacao(criada.Id, default));
         Assert.Empty(db.LigacoesExternas);
+    }
+
+    // RF-F001-15: outro pedido grava entre a contagem e a gravação deste; o índice único recusa este.
+    [Fact]
+    public async Task I112_140_PedidoSimultaneo_Devolve409_ENaoGravaASegunda()
+    {
+        var repositorio = new RepositorioComPedidoSimultaneo(db, dono.Id);
+        var perfis = new PerfilService(
+            new RepositorioUtilizadores(db), repositorio,
+            new AvaliacaoService(new RepositorioAvaliacoes(db)), new UnidadeDeTrabalhoEfCore(db));
+
+        var resultado = await perfis.AdicionarLigacaoAsync(dono.Id, "https://exemplo.pt/segunda", null, default);
+
+        Assert.Equal(TipoErro.Conflito, resultado.Erro?.Tipo);
+        Assert.Equal("https://exemplo.pt/primeira", (await db.LigacoesExternas.AsNoTracking().SingleAsync()).Url);
+    }
+
+    /// <summary>Repositório que, logo depois da primeira listagem, grava a ligação de um «outro pedido».</summary>
+    private sealed class RepositorioComPedidoSimultaneo(CampusCarpoolDbContext db, Guid utilizadorId)
+        : IRepositorioLigacoesExternas
+    {
+        private readonly RepositorioLigacoesExternas real = new(db);
+        private bool jaGravou;
+
+        public async Task<IReadOnlyList<LigacaoExterna>> ListarAsync(Guid id, CancellationToken ct)
+        {
+            var lista = await real.ListarAsync(id, ct);
+
+            if (!jaGravou)
+            {
+                jaGravou = true;
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"INSERT INTO LigacoesExternas (Id, UtilizadorId, Url, Ordem) VALUES ({Guid.NewGuid()}, {utilizadorId}, 'https://exemplo.pt/primeira', 1)",
+                    ct);
+            }
+
+            return lista;
+        }
+
+        public Task<LigacaoExterna?> ObterAsync(Guid ligacaoId, Guid id, CancellationToken ct) => real.ObterAsync(ligacaoId, id, ct);
+
+        public void Adicionar(LigacaoExterna ligacao) => real.Adicionar(ligacao);
+
+        public void Remover(LigacaoExterna ligacao) => real.Remover(ligacao);
     }
 }

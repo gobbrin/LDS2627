@@ -124,7 +124,7 @@ public sealed class EntidadesTests
         Assert.Equal(Agora, notificacao.LidaEm);
     }
 
-    /// <summary>BE-16, P-14: a mensagem fica com o texto aparado.</summary>
+    /// <summary>P-14: a mensagem fica com o texto aparado.</summary>
     [Fact]
     public void Mensagem_Criar_AparaOTexto()
     {
@@ -136,7 +136,7 @@ public sealed class EntidadesTests
         Assert.Equal(agora, mensagem.EnviadoEm);
     }
 
-    /// <summary>BE-16, P-14: mensagem para si próprio, vazia ou com mais de 1000 caracteres é recusada.</summary>
+    /// <summary>P-14: mensagem para si próprio, vazia ou com mais de 1000 caracteres é recusada.</summary>
     [Fact]
     public void Mensagem_Criar_Invalida_ERecusada()
     {

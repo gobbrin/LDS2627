@@ -10,6 +10,7 @@ import pt.ipca.g15.campuscarpool.ui.EcraDeslocavel
 import pt.ipca.g15.campuscarpool.ui.MensagemErro
 import pt.ipca.g15.campuscarpool.ui.Titulo
 
+/** Perfil próprio (RF-F001-20), com acesso à edição. */
 @Composable fun PerfilScreen(
     estado: EstadoPerfil,
     repetir: () -> Unit,
@@ -28,7 +29,8 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
                     perfil.curso,
                     perfil.instituicao,
                     perfil.ligacoesExternas,
-                    perfil.classificacaoMedia
+                    perfil.classificacaoMedia,
+                    perfil.totalAvaliacoes
                 )
                 Text(perfil.email)
                 Button(onClick = editar) { Text(stringResource(R.string.editar_perfil)) }

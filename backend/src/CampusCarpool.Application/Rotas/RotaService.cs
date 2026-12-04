@@ -16,7 +16,7 @@ namespace CampusCarpool.Application.Rotas;
 /// A rota é calculada ao criar e alterar a viagem e ao aceitar ou cancelar uma participação, e fica em
 /// <see cref="Viagem.RotaPontos"/>; a consulta lê-a sem chamar o Serviço de Mapas. <c>RotaPontos</c> a <c>null</c>
 /// significa «por recalcular»: acontece quando um cancelamento não conseguiu recalcular (P-19), e a rota é
-/// recalculada na consulta seguinte em que o serviço responda (só numa viagem ativa, BE-38 d).
+/// recalculada na consulta seguinte em que o serviço responda (só numa viagem ativa, I112).
 /// <para>A linha do mapa (DEF-BE-054) junta-se à rota fora do limite de 10 s dos mapas (<see cref="JuntarLinhaAsync"/>):
 /// vem da HERE (<see cref="IServicoGeometriaRotas"/>) e reutiliza-se enquanto os pontos não mudarem.</para>
 /// <para>Simulações (D-2): a rota simulada, já com a linha, fica em memória durante <see cref="ValidadeDaSimulacao"/>
@@ -65,7 +65,7 @@ public sealed class RotaService(
         return CalcularAsync(origem, destino, paragens, ct);
     }
 
-    /// <summary>Indica se a participação acrescenta paragens à rota da viagem (decisão de 16/11, BE-03).</summary>
+    /// <summary>Indica se a participação acrescenta paragens à rota da viagem (decisão de 16/11, I112).</summary>
     /// <remarks>
     /// Um ponto omitido segue a origem ou o destino da viagem (P-20), e um ponto com as mesmas coordenadas que a origem
     /// ou o destino também não é paragem nova. Sem paragens novas a rota guardada continua certa: aceitar, cancelar ou
@@ -173,14 +173,14 @@ public sealed class RotaService(
         var guardada = RotaGuardada.Ler(viagem);
         if (guardada is not null) return guardada;
 
-        // BE-38 d: uma viagem indisponibilizada ou concluída já não se realiza; não se gastam pedidos aos mapas.
+        // Uma viagem indisponibilizada ou concluída já não se realiza; não se gastam pedidos aos mapas.
         if (!viagem.EstaAtiva)
             return new Erro(TipoErro.NaoProcessavel, "A viagem já não está ativa: a rota não é recalculada.");
 
         if (!mapas.Configurado)
             return ChamadaMapas.NaoConfigurado;
 
-        // BE-36: só a matriz corre dentro do limite de 10 s; a linha da HERE pede-se depois, fora dele.
+        // Só a matriz corre dentro do limite de 10 s; a linha da HERE pede-se depois, fora dele.
         Resultado<ResultadoRotaComPontos?> calculada = await ChamadaMapas.ExecutarAsync<ResultadoRotaComPontos?>(
             async limite => await CalcularAsync(viagem, aceites, limite),
             "Serviço de mapas indisponível.",
@@ -291,7 +291,7 @@ public sealed class RotaService(
     /// <summary>Paragens que a participação acrescenta entre a origem e o destino da rota.</summary>
     /// <remarks>
     /// Um ponto omitido segue a origem ou o destino da viagem (P-20). Um ponto nas mesmas coordenadas que a origem ou o
-    /// destino (por exemplo, a recolha com o texto da origem, BE-03) não é paragem: a rota não muda por causa dele.
+    /// destino (por exemplo, a recolha com o texto da origem, I112) não é paragem: a rota não muda por causa dele.
     /// </remarks>
     /// <returns>A recolha e o destino do passageiro que são locais novos; lista vazia se não houver nenhum.</returns>
     private static List<PontoRota> ParagensDe(Participacao participacao, Coordenadas origem, Coordenadas destino)

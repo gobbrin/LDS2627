@@ -181,7 +181,16 @@ public sealed class EndpointsAdditionalTests
     {
         using var f = new Fixture(); var u = await f.User(); var v = await f.Trip(u.Id);
         var c = Trips(f); Auth(c, u.Id);
-        Assert.IsType<OkObjectResult>(await c.Consultar(v.Id, default));
+        // RC22-17: confirma o conteúdo, não só o tipo da resposta.
+        var ok = Assert.IsType<OkObjectResult>(await c.Consultar(v.Id, default));
+        var detalhes = Assert.IsType<DetalhesViagem>(ok.Value);
+        Assert.Equal(v.Id, detalhes.Id);
+        Assert.Equal("Porto", detalhes.Origem);
+        Assert.Equal("Braga", detalhes.Destino);
+        Assert.Equal(v.LugaresOferecidos, detalhes.LugaresOferecidos);
+        Assert.Equal(v.LugaresDisponiveis, detalhes.LugaresDisponiveis);
+        Assert.Equal("Ativa", detalhes.Estado);
+        Assert.Equal(u.Id, detalhes.CondutorId);
     }
     [Fact]
     public async Task EditarViagemInexistente_Devolve404()
@@ -230,7 +239,7 @@ public sealed class EndpointsAdditionalTests
         using var f = new Fixture(); var u = await f.User(); var v = await f.Trip(u.Id, EstadoViagem.Indisponibilizada);
         var c = Trips(f); Auth(c, u.Id);
         RespostasDeErro.AssertErro(await c.Editar(v.Id,
-            new(DateTime.UtcNow.AddDays(6), 3), default), 409, "Viagem não editável.");
+            new(DateTime.UtcNow.AddDays(6), 3), default), 409, "A viagem já partiu ou já não está ativa: não pode ser alterada.");
     }
     [Fact]
     public async Task IndisponibilizarViagem_AlteraEstado()

@@ -50,8 +50,21 @@ public sealed class AvaliacoesController(IAvaliacaoService avaliacoes) : Control
     }
 
     /// <summary>
+    /// Viagem concluída em que o utilizador autenticado e <paramref name="avaliadoId"/> participaram, para o perfil público
+    /// poder criar a avaliação com <c>POST</c> (UC-F007-01, RC27-D1). 200 <c>{ viagemId }</c>; 401; 404 (o próprio, conta
+    /// por confirmar ou sem viagem em comum).
+    /// </summary>
+    [HttpGet("utilizadores/{avaliadoId:guid}/viagem-comum")]
+    public async Task<IActionResult> ObterViagemEmComum(Guid avaliadoId, CancellationToken ct)
+    {
+        if (User.IdUtilizador() is not Guid id) return Unauthorized();
+
+        return this.Responder(await avaliacoes.ObterViagemEmComumAsync(id, avaliadoId, ct), viagem => Ok(viagem));
+    }
+
+    /// <summary>
     /// Classificação de um utilizador: <c>{ classificacaoMedia, totalAvaliacoes }</c>, sem lista nem autor (RF-F007-08,
-    /// RF-F007-10, BE-43). 200; 401; 404 (também para uma conta por confirmar).
+    /// RF-F007-10, I112). 200; 401; 404 (também para uma conta por confirmar).
     /// </summary>
     [HttpGet("utilizadores/{utilizadorId:guid}")]
     public async Task<IActionResult> Consultar(Guid utilizadorId, CancellationToken ct)

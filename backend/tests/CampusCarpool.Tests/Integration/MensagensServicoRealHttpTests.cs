@@ -28,7 +28,7 @@ public sealed class MensagensServicoRealHttpTests : IDisposable
         _app.Dispose();
     }
 
-    // Envia uma mensagem e devolve a resposta inteira, para os testes de erro lerem o corpo { erro } (BE-09).
+    // Envia uma mensagem e devolve a resposta inteira, para os testes de erro lerem o corpo { erro } (I112).
     private static Task<HttpResponseMessage> EnviarComRespostaAsync(HttpClient cliente, Guid destinatarioId, string conteudo) =>
         cliente.PostAsJsonAsync("/api/v1/mensagens", new { destinatarioId, conteudo });
 
@@ -82,6 +82,25 @@ public sealed class MensagensServicoRealHttpTests : IDisposable
         using var resposta = await EnviarComRespostaAsync(_clienteAna, _ana.Id, "Olá");
 
         await RespostasDeErro.AssertErroAsync(resposta, HttpStatusCode.BadRequest, "Não podes enviar mensagens para ti próprio.");
+    }
+
+    /// <summary>
+    /// RC25-16: as duas validações de <c>GET /mensagens/conversa/{id}</c> (consigo próprio; outro inexistente ou por
+    /// confirmar) dão 400 com a mensagem do contrato.
+    /// </summary>
+    [Fact]
+    public async Task I112_150_ConversaConsigoProprioOuComContaPorConfirmar_Devolve400()
+    {
+        var porConfirmar = _app.CriarUtilizador("Por confirmar", confirmado: false);
+        const string erroOutro = "O utilizador não existe ou não tem a conta confirmada.";
+
+        using var propria = await _clienteAna.GetAsync($"/api/v1/mensagens/conversa/{_ana.Id}");
+        using var naoConfirmado = await _clienteAna.GetAsync($"/api/v1/mensagens/conversa/{porConfirmar.Id}");
+        using var inexistente = await _clienteAna.GetAsync($"/api/v1/mensagens/conversa/{Guid.NewGuid()}");
+
+        await RespostasDeErro.AssertErroAsync(propria, HttpStatusCode.BadRequest, "Não podes consultar uma conversa contigo próprio.");
+        await RespostasDeErro.AssertErroAsync(naoConfirmado, HttpStatusCode.BadRequest, erroOutro);
+        await RespostasDeErro.AssertErroAsync(inexistente, HttpStatusCode.BadRequest, erroOutro);
     }
 
     [Fact]

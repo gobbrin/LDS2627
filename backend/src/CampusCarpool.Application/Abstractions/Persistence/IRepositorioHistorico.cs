@@ -5,7 +5,7 @@ namespace CampusCarpool.Application.Abstractions.Persistence;
 
 /// <summary>Consultas só de leitura do histórico pessoal (F009), cada uma paginada (D-4).</summary>
 /// <remarks>
-/// Devolve entidades sem seguimento; o <c>HistoricoService</c> monta as respostas da API (BE-07: o repositório não
+/// Devolve entidades sem seguimento; o <c>HistoricoService</c> monta as respostas da API (I112: o repositório não
 /// conhece os DTOs). Cada método recebe a página (a contar de 1) e o tamanho, já validados pelo controller, e devolve
 /// os elementos dessa página com o total da lista inteira.
 /// </remarks>

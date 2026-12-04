@@ -20,6 +20,7 @@ import { SessaoService } from './sessao.service';
 import { NotificacaoUiService } from './notificacao-ui.service';
 import { autenticacaoInterceptor, erroInterceptor } from './interceptors';
 import { normalizarErro } from './erro-api';
+import { RESPOSTAS_API } from '../../testing/respostas-api';
 import { destinoInterno } from './guards';
 import { AutenticacaoApiService } from '../features/autenticacao/autenticacao-api.service';
 
@@ -95,6 +96,14 @@ describe('I069 — núcleo', () => {
       setup();
       expect(TestBed.inject(SessaoService).obterToken()).toBe(jwt);
     });
+    it('eUtilizadorAtual compara o id sem distinguir maiúsculas e é falso sem sessão', () => {
+      const s = TestBed.inject(SessaoService);
+      expect(s.eUtilizadorAtual('ABC-1')).toBeFalse();
+      s.iniciar({ accessToken: token(3600, 'abc-1'), expiresIn: 3600 });
+      expect(s.eUtilizadorAtual('ABC-1')).toBeTrue();
+      expect(s.eUtilizadorAtual('abc-2')).toBeFalse();
+      expect(s.eUtilizadorAtual(undefined)).toBeFalse();
+    });
     it('remove dados corrompidos ou expirados sem impedir o arranque', () => {
       sessionStorage.setItem(chave, '{');
       expect(TestBed.inject(SessaoService).autenticado()).toBeFalse();
@@ -157,6 +166,17 @@ describe('I069 — núcleo', () => {
   });
 
   describe('Cliente HTTP e autenticação', () => {
+    it('recusa caminhos que sairiam de /api/v1 ou que trazem codificação', () => {
+      const api = TestBed.inject(ApiClient);
+      // Sem encodeURIComponent nos serviços, é esta regra que impede um id de mudar o caminho.
+      for (const caminho of [
+        'utilizadores/../me',
+        'utilizadores/..%2Fme',
+        'https://outro.test/x',
+      ]) {
+        expect(() => api.get(caminho)).toThrowError(/Caminho de API inválido/);
+      }
+    });
     it('usa o endereço configurado, verbos e parâmetros sem revelar o token a terceiros', () => {
       const api = TestBed.inject(ApiClient),
         http = TestBed.inject(HttpTestingController),
@@ -320,31 +340,23 @@ describe('I069 — núcleo', () => {
   });
 
   describe('Erros e navegação segura', () => {
-    it('interpreta CorpoErro, formato antigo e ProblemDetails/validação', () => {
+    it('lê o formato único { erro } da API (I112)', () => {
       expect(
-        normalizarErro(new HttpErrorResponse({ status: 409, error: { erro: 'Conflito.' } }))
+        normalizarErro(new HttpErrorResponse({ status: 409, error: RESPOSTAS_API.semLugares }))
           .message,
-      ).toBe('Conflito.');
-      const e = normalizarErro(
-        new HttpErrorResponse({
-          status: 400,
-          error: {
-            erro: {
-              mensagem: 'Dados inválidos.',
-              campos: { email: ['Inválido'], nome: 'Obrigatório', outro: 12 },
-            },
-          },
-        }),
-      );
-      expect(e.campos).toEqual({ email: ['Inválido'], nome: ['Obrigatório'] });
+      ).toBe('Sem lugares disponíveis.');
       expect(
-        normalizarErro(
-          new HttpErrorResponse({
-            status: 400,
-            error: { detail: 'Inválido.', errors: { Nome: ['Falta nome'] } },
-          }),
-        ).campos['Nome'],
-      ).toEqual(['Falta nome']);
+        normalizarErro(new HttpErrorResponse({ status: 429, error: RESPOSTAS_API.limitePedidos }))
+          .message,
+      ).toBe('Demasiados pedidos. Aguarda um minuto e tenta novamente.');
+    });
+    it('sem texto da API usa a alternativa do código', () => {
+      expect(normalizarErro(new HttpErrorResponse({ status: 401, error: null })).message).toBe(
+        'A sessão não é válida. Inicia sessão novamente.',
+      );
+      expect(
+        normalizarErro(new HttpErrorResponse({ status: 404, error: { erro: '   ' } })).message,
+      ).toBe('A informação pedida não está disponível.');
     });
     it('não mostra stack traces, HTML ou detalhes de erros 5xx', () => {
       for (const status of [0, 400, 401, 403, 404, 409, 429, 500, 503]) {
@@ -353,23 +365,16 @@ describe('I069 — núcleo', () => {
         ).not.toContain('segredo');
       }
       expect(
-        normalizarErro(
-          new HttpErrorResponse({ status: 500, error: { erro: 'stacktrace', detail: 'password' } }),
-        ).message,
-      ).not.toContain('stacktrace');
+        normalizarErro(new HttpErrorResponse({ status: 500, error: { erro: 'stacktrace' } }))
+          .message,
+      ).toBe('Ocorreu um erro no servidor. Tenta novamente mais tarde.');
     });
     it('mostra a mensagem da API nas falhas de serviços externos', () => {
       for (const status of [502, 503, 504])
         expect(
-          normalizarErro(new HttpErrorResponse({ status, error: { erro: 'Conta criada.' } }))
+          normalizarErro(new HttpErrorResponse({ status, error: RESPOSTAS_API.mapasIndisponiveis }))
             .message,
-        ).toBe('Conta criada.');
-    });
-    it('indica se a mensagem veio da API ou é a alternativa do cliente', () => {
-      const daApi = new HttpErrorResponse({ status: 503, error: { erro: 'Conta criada.' } });
-      const semCorpo = new HttpErrorResponse({ status: 503, error: '<html></html>' });
-      expect(normalizarErro(daApi).mensagemDaApi).toBeTrue();
-      expect(normalizarErro(semCorpo).mensagemDaApi).toBeFalse();
+        ).toBe('Serviço de mapas indisponível.');
     });
     it('aceita apenas destinos internos após login', () => {
       for (const destino of ['/perfil', '/inicio', '/utilizadores/1?origem=viagem'])

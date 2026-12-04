@@ -18,6 +18,7 @@ import pt.ipca.g15.campuscarpool.ui.EcraDeslocavel
 import pt.ipca.g15.campuscarpool.ui.MensagemErro
 import pt.ipca.g15.campuscarpool.ui.Titulo
 
+/** Ecrã para pedir nova ligação de confirmação (RF-F001-21). */
 @Composable fun ReenvioScreen(
     estado: EstadoReenvio,
     emailInicial: String,

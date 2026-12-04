@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { autenticadoGuard, visitanteGuard } from './core/guards';
+import { alteracoesPorGuardarGuard, autenticadoGuard, visitanteGuard } from './core/guards';
 export const routes: Routes = [
   {
     path: 'historico',
@@ -31,15 +31,17 @@ export const routes: Routes = [
     path: 'participacoes',
     canActivate: [autenticadoGuard],
     loadComponent: () =>
-      import('./features/participacoes/participacoes.page').then((m) => m.ParticipacoesPage),
-    title: 'Participações · Campus Carpool',
+      import('./features/participacoes/meus-pedidos.page').then((m) => m.MeusPedidosPage),
+    title: 'Os meus pedidos · Campus Carpool',
   },
   {
     path: 'participacoes/:id',
     canActivate: [autenticadoGuard],
     loadComponent: () =>
-      import('./features/participacoes/participacoes.page').then((m) => m.ParticipacoesPage),
-    title: 'Gerir participações · Campus Carpool',
+      import('./features/participacoes/participacao-viagem.page').then(
+        (m) => m.ParticipacaoViagemPage,
+      ),
+    title: 'Participação na viagem · Campus Carpool',
   },
   {
     path: 'pesquisa',
@@ -117,6 +119,8 @@ export const routes: Routes = [
   {
     path: 'viagens/:id/editar',
     canActivate: [autenticadoGuard],
+    // RC22-09: com alterações por guardar, pede confirmação antes de sair.
+    canDeactivate: [alteracoesPorGuardarGuard],
     loadComponent: () =>
       import('./features/viagens/editar-viagem.page').then((m) => m.EditarViagemPage),
     title: 'Gerir viagem · Campus Carpool',

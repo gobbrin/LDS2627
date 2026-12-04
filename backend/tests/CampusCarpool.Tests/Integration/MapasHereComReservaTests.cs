@@ -18,7 +18,7 @@ namespace CampusCarpool.Tests.Integration;
 
 /// <summary>
 /// HERE como Serviço de Mapas principal e OpenRouteService como reserva (D-5), e a memória das geocodificações
-/// (D-3, BE-38 a), pelo <see cref="ServicoMapasComReserva"/> real.
+/// (D-3, I112), pelo <see cref="ServicoMapasComReserva"/> real.
 /// </summary>
 /// <remarks>
 /// Os dois fornecedores são HttpMessageHandler falsos (<see cref="HereMapasFalsa"/> e <see cref="MapasFalsos"/>), que
@@ -190,7 +190,7 @@ public sealed class MapasHereComReservaTests : IDisposable
 
     [Fact]
     /// <summary>
-    /// BE-38 a: pré-visualizar (<c>POST /rotas/calcular</c>) e criar a viagem logo a seguir com os mesmos textos
+    /// Pré-visualizar (<c>POST /rotas/calcular</c>) e criar a viagem logo a seguir com os mesmos textos
     /// geocodifica uma só vez cada local. A rota direta da HERE traz a linha: não há pedido de linha à parte, e a
     /// viagem fica com a linha detalhada guardada.
     /// </summary>

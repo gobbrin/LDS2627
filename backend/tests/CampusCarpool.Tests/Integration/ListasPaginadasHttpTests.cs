@@ -8,7 +8,7 @@ namespace CampusCarpool.Tests.Integration;
 
 /// <summary>
 /// Listas paginadas da D-4 (<c>/historico</c>, <c>/viagens/minhas</c>, <c>/mensagens/conversas</c>) e a lista de
-/// passageiros sem os ids das participações alheias (BE-37), pelo pipeline HTTP real (<see cref="AplicacaoReal"/>).
+/// passageiros sem os ids das participações alheias (I112), pelo pipeline HTTP real (<see cref="AplicacaoReal"/>).
 /// </summary>
 /// <remarks>Cada teste lê o corpo JSON: os elementos da página, a página, o tamanho e o total.</remarks>
 public sealed class ListasPaginadasHttpTests : IDisposable
@@ -94,7 +94,7 @@ public sealed class ListasPaginadasHttpTests : IDisposable
     [InlineData("/api/v1/historico?tamanho=101", "O tamanho da página tem de estar entre 1 e 100.")]
     [InlineData("/api/v1/viagens/minhas?pagina=0", "A página começa em 1.")]
     [InlineData("/api/v1/mensagens/conversas?tamanho=0", "O tamanho da página tem de estar entre 1 e 100.")]
-    /// <summary>BE-41 / D-4: a paginação inválida dá 400 com uma mensagem por regra, a mesma em todas as listas.</summary>
+    /// <summary>A paginação inválida dá 400 com uma mensagem por regra, a mesma em todas as listas.</summary>
     public async Task I112_77_PaginacaoInvalida_Devolve400ComAMensagemDaRegra(string caminho, string mensagem)
     {
         using HttpResponseMessage resposta = await _clienteCondutor.GetAsync(caminho);
@@ -104,7 +104,7 @@ public sealed class ListasPaginadasHttpTests : IDisposable
 
     [Fact]
     /// <summary>
-    /// BE-37 / D-1: um passageiro aceite vê os outros aceites e os pontos deles, mas não os ids das participações;
+    /// Um passageiro aceite vê os outros aceites e os pontos deles, mas não os ids das participações;
     /// o condutor recebe os ids.
     /// </summary>
     public async Task I112_78_Passageiros_SoOCondutorRecebeOsIdsDasParticipacoes()

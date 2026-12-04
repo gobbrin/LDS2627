@@ -1,0 +1,189 @@
+# Inventário dos testes de sistema web (I087, I095): um teste por linha, «ficheiro › título».
+# A execução da pipeline só é aprovada se correr e passar exatamente estes testes (e2e/verificacao-completa.ts):
+# um teste saltado, filtrado, a mais ou em falta (por exemplo, um caso ou uma variante) reprova o gate.
+# Ao acrescentar, mudar o nome ou retirar um teste, atualizar este ficheiro no mesmo commit. Para o gerar:
+#   npx playwright test -c e2e/playwright.config.ts --list --reporter=list | sed -n 's/^  \[chrome\] › \([^:]*\):[0-9]*:[0-9]* › /\1 › /p' | LC_ALL=C sort
+f001-perfil.spec.ts › ST-WEB-F001-21 — Consultar o próprio perfil
+f001-perfil.spec.ts › ST-WEB-F001-22 — Alterar os dados do perfil
+f001-perfil.spec.ts › ST-WEB-F001-23 — Alterar o perfil com dados inválidos (curso com 151 caracteres)
+f001-perfil.spec.ts › ST-WEB-F001-23 — Alterar o perfil com dados inválidos (instituição com 151 caracteres)
+f001-perfil.spec.ts › ST-WEB-F001-23 — Alterar o perfil com dados inválidos (nome com 101 caracteres)
+f001-perfil.spec.ts › ST-WEB-F001-23 — Alterar o perfil com dados inválidos (nome só com espaços)
+f001-perfil.spec.ts › ST-WEB-F001-23 — Alterar o perfil com dados inválidos (nome vazio)
+f001-perfil.spec.ts › ST-WEB-F001-24 — Adicionar ligação externa
+f001-perfil.spec.ts › ST-WEB-F001-25 — Ligação externa inválida (descrição com 101 caracteres)
+f001-perfil.spec.ts › ST-WEB-F001-25 — Ligação externa inválida (endereço exemplo.pt)
+f001-perfil.spec.ts › ST-WEB-F001-25 — Ligação externa inválida (endereço javascript:alert(1))
+f001-perfil.spec.ts › ST-WEB-F001-25 — Ligação externa inválida (endereço vazio)
+f001-perfil.spec.ts › ST-WEB-F001-26 — Máximo de ligações atingido
+f001-perfil.spec.ts › ST-WEB-F001-27 — Máximo atingido noutra sessão
+f001-perfil.spec.ts › ST-WEB-F001-28 — Remover ligação externa
+f001-perfil.spec.ts › ST-WEB-F001-29 — Consultar o perfil de outro utilizador
+f001-perfil.spec.ts › ST-WEB-F001-30 — Perfil de utilizador inexistente (caso A, UUID sem conta)
+f001-perfil.spec.ts › ST-WEB-F001-30 — Perfil de utilizador inexistente (caso B, abc)
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-01 — Página inicial para visitantes
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-02 — Registo com dados válidos
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-03 — Registo com campos inválidos (confirmação diferente)
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-03 — Registo com campos inválidos (confirmação vazia)
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-03 — Registo com campos inválidos (email nao-e-email)
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-03 — Registo com campos inválidos (email vazio)
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-03 — Registo com campos inválidos (nome com 101 caracteres)
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-03 — Registo com campos inválidos (nome vazio)
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-03 — Registo com campos inválidos (palavra-passe abc12)
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-03 — Registo com campos inválidos (palavra-passe abcdefgh)
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-03 — Registo com campos inválidos (palavra-passe vazia)
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-04 — Registo com domínio de email não permitido
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-05 — Registo com email já usado
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-06 — Falha no envio do email de confirmação
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-07 — Confirmação dentro do prazo
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-08 — Ligação de confirmação expirada
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-09 — Ligação de confirmação já usada
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-10 — Ligação de confirmação inválida (caso A, sem token)
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-10 — Ligação de confirmação inválida (caso B, token inventado)
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-11 — Reenvio da ligação de confirmação
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-12 — Reenvio para email sem conta
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-13 — Reenvio com email malformado (caso A, vazio)
+f001-registo-confirmacao.spec.ts › ST-WEB-F001-13 — Reenvio com email malformado (caso B, nao-e-email)
+f001-sessao.spec.ts › ST-WEB-F001-14 — Início de sessão válido
+f001-sessao.spec.ts › ST-WEB-F001-15 — Credenciais incorretas
+f001-sessao.spec.ts › ST-WEB-F001-16 — Início de sessão com conta por confirmar
+f001-sessao.spec.ts › ST-WEB-F001-17 — Início de sessão com campos inválidos (caso A, campos vazios)
+f001-sessao.spec.ts › ST-WEB-F001-17 — Início de sessão com campos inválidos (caso B, nao-e-email)
+f001-sessao.spec.ts › ST-WEB-F001-18 — Terminar sessão
+f001-sessao.spec.ts › ST-WEB-F001-19 — Área reservada sem sessão
+f001-sessao.spec.ts › ST-WEB-F001-20 — Sessão revogada durante a utilização
+f002-viagens.spec.ts › ST-WEB-F002-01 — Criar viagem válida
+f002-viagens.spec.ts › ST-WEB-F002-02 — Criar viagem com dados inválidos (0 lugares)
+f002-viagens.spec.ts › ST-WEB-F002-02 — Criar viagem com dados inválidos (1.5 lugares)
+f002-viagens.spec.ts › ST-WEB-F002-02 — Criar viagem com dados inválidos (9 lugares)
+f002-viagens.spec.ts › ST-WEB-F002-02 — Criar viagem com dados inválidos (data e hora passadas)
+f002-viagens.spec.ts › ST-WEB-F002-02 — Criar viagem com dados inválidos (data vazia)
+f002-viagens.spec.ts › ST-WEB-F002-02 — Criar viagem com dados inválidos (destino com 201 caracteres)
+f002-viagens.spec.ts › ST-WEB-F002-02 — Criar viagem com dados inválidos (destino igual à origem, em maiúsculas)
+f002-viagens.spec.ts › ST-WEB-F002-02 — Criar viagem com dados inválidos (destino vazio)
+f002-viagens.spec.ts › ST-WEB-F002-02 — Criar viagem com dados inválidos (hora vazia)
+f002-viagens.spec.ts › ST-WEB-F002-02 — Criar viagem com dados inválidos (lugares vazio)
+f002-viagens.spec.ts › ST-WEB-F002-02 — Criar viagem com dados inválidos (origem com 201 caracteres)
+f002-viagens.spec.ts › ST-WEB-F002-02 — Criar viagem com dados inválidos (origem vazia)
+f002-viagens.spec.ts › ST-WEB-F002-03 — Criar viagem com o serviço de mapas indisponível
+f002-viagens.spec.ts › ST-WEB-F002-04 — Consultar as viagens ativas
+f002-viagens.spec.ts › ST-WEB-F002-05 — Sem viagens ativas
+f002-viagens.spec.ts › ST-WEB-F002-06 — Alterar viagem
+f002-viagens.spec.ts › ST-WEB-F002-07 — Alterar viagem com o serviço de mapas indisponível
+f002-viagens.spec.ts › ST-WEB-F002-08 — Viagem que já partiu não é alterável
+f002-viagens.spec.ts › ST-WEB-F002-09 — Oferecer menos lugares do que os ocupados
+f002-viagens.spec.ts › ST-WEB-F002-10 — Indisponibilizar viagem
+f002-viagens.spec.ts › ST-WEB-F002-11 — Gerir viagem de outro condutor ou inexistente (caso A, viagem de outro condutor)
+f002-viagens.spec.ts › ST-WEB-F002-11 — Gerir viagem de outro condutor ou inexistente (caso B, UUID sem viagem)
+f002-viagens.spec.ts › ST-WEB-F002-11 — Gerir viagem de outro condutor ou inexistente (caso C, abc)
+f002-viagens.spec.ts › ST-WEB-F002-12 — Viagem alterada noutra sessão
+f002-viagens.spec.ts › ST-WEB-F002-13 — Simular a alteração antes de guardar
+f002-viagens.spec.ts › ST-WEB-F002-14 — Alterar só a hora e os lugares sem o serviço de mapas
+f002-viagens.spec.ts › ST-WEB-F002-15 — Alterar viagem com dados inválidos (9 lugares)
+f002-viagens.spec.ts › ST-WEB-F002-15 — Alterar viagem com dados inválidos (data e hora passadas)
+f002-viagens.spec.ts › ST-WEB-F002-15 — Alterar viagem com dados inválidos (destino igual à origem, em maiúsculas)
+f002-viagens.spec.ts › ST-WEB-F002-15 — Alterar viagem com dados inválidos (origem vazia)
+f002-viagens.spec.ts › ST-WEB-F002-16 — Concluir viagem depois da partida
+f003-pesquisa.spec.ts › ST-WEB-F003-01 — Pesquisar sem filtros
+f003-pesquisa.spec.ts › ST-WEB-F003-02 — Pesquisar por origem e destino (caso A, origem porto)
+f003-pesquisa.spec.ts › ST-WEB-F003-02 — Pesquisar por origem e destino (caso B, destino famalicao)
+f003-pesquisa.spec.ts › ST-WEB-F003-02 — Pesquisar por origem e destino (caso C, porto e guimaraes)
+f003-pesquisa.spec.ts › ST-WEB-F003-03 — Pesquisar por data e hora (caso A, data T + 2 dias)
+f003-pesquisa.spec.ts › ST-WEB-F003-03 — Pesquisar por data e hora (caso B, hora 12:00 sem data)
+f003-pesquisa.spec.ts › ST-WEB-F003-03 — Pesquisar por data e hora (caso C, data T + 2 dias e hora 12:00)
+f003-pesquisa.spec.ts › ST-WEB-F003-04 — Pesquisa sem resultados (caso A, origem inexistente)
+f003-pesquisa.spec.ts › ST-WEB-F003-04 — Pesquisa sem resultados (caso B, sem filtros e sem viagens)
+f003-pesquisa.spec.ts › ST-WEB-F003-05 — Consultar os detalhes de uma viagem
+f003-pesquisa.spec.ts › ST-WEB-F003-06 — Detalhes de viagem inexistente ou não disponível (caso A, UUID sem viagem)
+f003-pesquisa.spec.ts › ST-WEB-F003-06 — Detalhes de viagem inexistente ou não disponível (caso B, V-IND)
+f003-pesquisa.spec.ts › ST-WEB-F003-07 — Passageiros visíveis ao condutor e aos aceites
+f003-pesquisa.spec.ts › ST-WEB-F003-08 — Passageiros ocultos a terceiros
+f004-participacao.spec.ts › ST-WEB-F004-01 — Pedir participação com recolha e destino
+f004-participacao.spec.ts › ST-WEB-F004-02 — Pedir participação só com um ponto (caso A, só recolha)
+f004-participacao.spec.ts › ST-WEB-F004-02 — Pedir participação só com um ponto (caso B, só destino)
+f004-participacao.spec.ts › ST-WEB-F004-03 — Pedir participação sem pontos
+f004-participacao.spec.ts › ST-WEB-F004-04 — Pedir participação numa viagem que deixou de o permitir (caso A, PA aceite, sem lugares)
+f004-participacao.spec.ts › ST-WEB-F004-04 — Pedir participação numa viagem que deixou de o permitir (caso B, viagem indisponibilizada)
+f004-participacao.spec.ts › ST-WEB-F004-04 — Pedir participação numa viagem que deixou de o permitir (caso C, partida recuada)
+f004-participacao.spec.ts › ST-WEB-F004-04 — Pedir participação numa viagem que deixou de o permitir (variante, já partiu)
+f004-participacao.spec.ts › ST-WEB-F004-04 — Pedir participação numa viagem que deixou de o permitir (variante, não ativa)
+f004-participacao.spec.ts › ST-WEB-F004-04 — Pedir participação numa viagem que deixou de o permitir (variante, sem lugares)
+f004-participacao.spec.ts › ST-WEB-F004-05 — O condutor não pode pedir na própria viagem
+f004-participacao.spec.ts › ST-WEB-F004-06 — Pontos não permitidos (caso A, recolha igual ao destino da viagem)
+f004-participacao.spec.ts › ST-WEB-F004-06 — Pontos não permitidos (caso B, destino igual à origem da viagem)
+f004-participacao.spec.ts › ST-WEB-F004-07 — Pedir participação com o serviço de mapas indisponível
+f004-participacao.spec.ts › ST-WEB-F004-08 — Consultar os pedidos pendentes de uma viagem
+f004-participacao.spec.ts › ST-WEB-F004-09 — Simulação antes da decisão
+f004-participacao.spec.ts › ST-WEB-F004-10 — Simulação com o serviço de mapas indisponível
+f004-participacao.spec.ts › ST-WEB-F004-11 — Aceitar pedido (caso A, partida futura)
+f004-participacao.spec.ts › ST-WEB-F004-11 — Aceitar pedido (caso B, partida recuada)
+f004-participacao.spec.ts › ST-WEB-F004-12 — Aceitar sem lugares disponíveis
+f004-participacao.spec.ts › ST-WEB-F004-13 — Rejeitar pedido
+f004-participacao.spec.ts › ST-WEB-F004-14 — Consultar os próprios pedidos
+f004-participacao.spec.ts › ST-WEB-F004-15 — Cancelar pedido pendente
+f004-participacao.spec.ts › ST-WEB-F004-16 — Cancelar participação aceite antes da partida
+f004-participacao.spec.ts › ST-WEB-F004-17 — Cancelar participação aceite depois da partida
+f004-participacao.spec.ts › ST-WEB-F004-18 — Pedidos de viagem alheia
+f004-participacao.spec.ts › ST-WEB-F004-19 — Simular o pedido antes de enviar
+f004-participacao.spec.ts › ST-WEB-F004-20 — Simulação do pedido recusada (caso A, pedido pendente)
+f004-participacao.spec.ts › ST-WEB-F004-20 — Simulação do pedido recusada (caso B, viagem cheia)
+f004-participacao.spec.ts › ST-WEB-F004-20 — Simulação do pedido recusada (caso C, mapas indisponíveis)
+f004-participacao.spec.ts › ST-WEB-F004-20 — Simulação do pedido recusada (caso D, condutor)
+f005-comunicacao.spec.ts › ST-WEB-F005-01 — Enviar mensagem individual
+f005-comunicacao.spec.ts › ST-WEB-F005-02 — Mensagem vazia ou demasiado longa (caso A, vazio)
+f005-comunicacao.spec.ts › ST-WEB-F005-02 — Mensagem vazia ou demasiado longa (caso B, só espaços)
+f005-comunicacao.spec.ts › ST-WEB-F005-02 — Mensagem vazia ou demasiado longa (caso C, colar 1001 caracteres)
+f005-comunicacao.spec.ts › ST-WEB-F005-03 — Destinatário inválido (caso A, conta por confirmar)
+f005-comunicacao.spec.ts › ST-WEB-F005-03 — Destinatário inválido (caso B, UUID sem conta)
+f005-comunicacao.spec.ts › ST-WEB-F005-03 — Destinatário inválido (caso C, o próprio)
+f005-comunicacao.spec.ts › ST-WEB-F005-04 — Lista de conversas
+f005-comunicacao.spec.ts › ST-WEB-F005-04 — Lista de conversas (variante, a conversa fica no endereço)
+f005-comunicacao.spec.ts › ST-WEB-F005-05 — Ordem das mensagens
+f005-comunicacao.spec.ts › ST-WEB-F005-06 — Enviar aviso aos passageiros
+f005-comunicacao.spec.ts › ST-WEB-F005-07 — Aviso inválido (caso A, vazio)
+f005-comunicacao.spec.ts › ST-WEB-F005-07 — Aviso inválido (caso B, colar 101 caracteres)
+f005-comunicacao.spec.ts › ST-WEB-F005-08 — Aviso em viagem não Ativa
+f005-comunicacao.spec.ts › ST-WEB-F005-08 — Aviso em viagem não Ativa (variante, abrir de novo os avisos)
+f005-comunicacao.spec.ts › ST-WEB-F005-09 — Avisos ocultos a quem não participa
+f006-notificacoes.spec.ts › ST-WEB-F006-01 — Consultar notificações
+f006-notificacoes.spec.ts › ST-WEB-F006-01 — Consultar notificações (variante, a página fica no endereço)
+f006-notificacoes.spec.ts › ST-WEB-F006-02 — Atualização do passageiro em 5 segundos
+f006-notificacoes.spec.ts › ST-WEB-F006-03 — Atualização do condutor em 5 segundos
+f006-notificacoes.spec.ts › ST-WEB-F006-04 — Marcar notificações como lidas
+f006-notificacoes.spec.ts › ST-WEB-F006-05 — Falha do canal de tempo real
+f006-notificacoes.spec.ts › ST-WEB-F006-06 — Abrir a conversa a partir da notificação de nova mensagem
+f006-notificacoes.spec.ts › ST-WEB-F006-06 — Abrir a conversa a partir da notificação de nova mensagem (variante, aviso)
+f006-notificacoes.spec.ts › ST-WEB-F006-07 — O aviso fica nas notificações depois de cancelar
+f007-avaliacoes.spec.ts › ST-WEB-F007-01 — Avaliar participante
+f007-avaliacoes.spec.ts › ST-WEB-F007-01 — Avaliar participante (variante, a partir do detalhe da viagem)
+f007-avaliacoes.spec.ts › ST-WEB-F007-02 — Classificação inválida (0)
+f007-avaliacoes.spec.ts › ST-WEB-F007-02 — Classificação inválida (2,5)
+f007-avaliacoes.spec.ts › ST-WEB-F007-02 — Classificação inválida (6)
+f007-avaliacoes.spec.ts › ST-WEB-F007-03 — Avaliar antes de a viagem estar concluída
+f007-avaliacoes.spec.ts › ST-WEB-F007-04 — Avaliar sem ter participado
+f007-avaliacoes.spec.ts › ST-WEB-F007-05 — Avaliação repetida
+f007-avaliacoes.spec.ts › ST-WEB-F007-06 — Alterar avaliação
+f007-avaliacoes.spec.ts › ST-WEB-F007-07 — Avaliações recebidas são anónimas
+f007-avaliacoes.spec.ts › ST-WEB-F007-08 — Média com uma casa decimal
+f007-avaliacoes.spec.ts › ST-WEB-F007-09 — Avaliar a partir do perfil público
+f008-mapas.spec.ts › ST-WEB-F008-01 — Rota da viagem num mapa
+f008-mapas.spec.ts › ST-WEB-F008-02 — Distância e duração
+f008-mapas.spec.ts › ST-WEB-F008-03 — Pontos visíveis conforme o acesso
+f008-mapas.spec.ts › ST-WEB-F008-04 — Estimativa de custo
+f008-mapas.spec.ts › ST-WEB-F008-05 — Serviço de mapas indisponível na rota e no custo
+f008-mapas.spec.ts › ST-WEB-F008-06 — A mesma linha do mapa para todos
+f009-historico.spec.ts › ST-WEB-F009-01 — Histórico do condutor
+f009-historico.spec.ts › ST-WEB-F009-01 — Histórico do condutor (variante, a página fica no endereço)
+f009-historico.spec.ts › ST-WEB-F009-02 — Histórico do passageiro
+f009-historico.spec.ts › ST-WEB-F009-03 — Histórico de pedidos
+f009-historico.spec.ts › ST-WEB-F009-04 — Notificações e avisos no histórico
+f009-historico.spec.ts › ST-WEB-F009-05 — Histórico vazio e falha ao carregar
+transversais.spec.ts › ST-WEB-TR-01 — Sem deslocamento horizontal (1280 px)
+transversais.spec.ts › ST-WEB-TR-01 — Sem deslocamento horizontal (1920 px)
+transversais.spec.ts › ST-WEB-TR-01 — Sem deslocamento horizontal (360 px)
+transversais.spec.ts › ST-WEB-TR-01 — Sem deslocamento horizontal (768 px)
+transversais.spec.ts › ST-WEB-TR-02 — Textos em português europeu
+transversais.spec.ts › ST-WEB-TR-03 — Conteúdo dos utilizadores apresentado como texto
+transversais.spec.ts › ST-WEB-TR-05 — Servidor inacessível
+transversais.spec.ts › ST-WEB-TR-06 — Tempo real sem o token de sessão no endereço
+transversais.spec.ts › browser noutro fuso › ST-WEB-TR-04 — Datas em hora de Portugal

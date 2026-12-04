@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using CampusCarpool.Application.Abstractions.Integrations;
 using CampusCarpool.Application.Abstractions.Persistence;
+using CampusCarpool.Domain.Entities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -61,7 +62,7 @@ public sealed class ServicoPush(HttpClient http, IConfiguration config,
             scope = "https://www.googleapis.com/auth/firebase.messaging",
             aud = "https://oauth2.googleapis.com/token",
             iat = now,
-            exp = now + 3600
+            exp = now + ValidadeTokenSegundos
         }));
         var signingInput = header + "." + claims;
         using var rsa = RSA.Create();
@@ -85,6 +86,7 @@ public sealed class ServicoPush(HttpClient http, IConfiguration config,
 
         return accessToken;
     }
+    // Envia o JSON ao projeto FCM indicado, com o token de acesso, e devolve a resposta HTTP para o chamador a tratar.
     private async Task<HttpResponseMessage> EnviarAoFcmAsync(string project, string accessToken, string conteudo, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post,
@@ -95,7 +97,7 @@ public sealed class ServicoPush(HttpClient http, IConfiguration config,
     }
 
     /// <summary>
-    /// Campo <c>data</c> do push (BE-17): <c>tipo</c> (nome do <c>TipoNotificacao</c>), <c>notificacaoId</c> e, se houver,
+    /// Campo <c>data</c> do push (I112): <c>tipo</c> (nome do <c>TipoNotificacao</c>), <c>notificacaoId</c> e, se houver,
     /// <c>viagemId</c>. O FCM só aceita texto nos valores, por isso os ids vão como texto (formato "D").
     /// </summary>
     /// <param name="notificacao">Notificação a enviar.</param>
@@ -132,47 +134,72 @@ public sealed class ServicoPush(HttpClient http, IConfiguration config,
             LogFalhaAutenticacao(logger, ex); return;
         }
         if (accessToken is null) { LogNaoConfigurado(logger, null); return; }
-        var project = config["Firebase:ProjectId"];
+        var project = config["Firebase:ProjectId"]!;
+
+        // Um dispositivo que falha não impede os outros: a falha fica no log (RC26-C3: o envio a cada um está à parte).
         foreach (var dispositivo in tokens)
         {
             try
             {
-                var conteudo = JsonSerializer.Serialize(new
-                {
-                    message = new
-                    {
-                        token = dispositivo.Token,
-                        notification = new { title = notificacao.Titulo, body = notificacao.Mensagem },
-                        data = DadosDoPush(notificacao),
-                        android = new { priority = "HIGH" }
-                    }
-                });
-                var resposta = await EnviarAoFcmAsync(project!, accessToken, conteudo, ct);
-
-                // Token revogado antes do tempo: pede outro e tenta uma vez, para não perder a notificação.
-                if (resposta.StatusCode == HttpStatusCode.Unauthorized)
-                {
-                    cacheToken.Limpar();
-
-                    if (await ObterAccessTokenAsync(ct) is { } novo)
-                    {
-                        accessToken = novo;
-                        resposta.Dispose();
-                        resposta = await EnviarAoFcmAsync(project!, accessToken, conteudo, ct);
-                    }
-                }
-
-                using var response = resposta;
-                if (response.IsSuccessStatusCode) continue;
-                var error = await response.Content.ReadAsStringAsync(ct);
-                // Desativar apenas tokens explicitamente não registados: um ProjectId errado também dá 404.
-                if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest
-                    && error.Contains("UNREGISTERED", StringComparison.Ordinal))
-                    await dispositivos.DesativarTokenInvalidoAsync(dispositivo.Token, ct);
-                LogRespostaFcm(logger, (int)response.StatusCode, notificacao.UtilizadorId, error.Length > 500 ? error[..500] : error, null);
+                accessToken = await EnviarParaDispositivoAsync(project, accessToken, dispositivo, notificacao, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (Exception ex) { LogFalhaEnvio(logger, notificacao.UtilizadorId, ex); }
         }
+    }
+
+    /// <summary>
+    /// Envia a notificação a um dispositivo. Num 401 (token de acesso revogado antes do tempo) pede outro e tenta uma
+    /// vez; num token declarado não registado, desativa o dispositivo; as outras falhas só ficam no log.
+    /// </summary>
+    /// <param name="project">Projeto Firebase (<c>Firebase:ProjectId</c>).</param>
+    /// <param name="accessToken">Token de acesso OAuth atual.</param>
+    /// <param name="dispositivo">Dispositivo ativo do utilizador.</param>
+    /// <param name="notificacao">Notificação a enviar.</param>
+    /// <param name="ct">Cancelamento.</param>
+    /// <returns>O token de acesso a usar nos dispositivos seguintes (o novo, se foi pedido outro).</returns>
+    private async Task<string> EnviarParaDispositivoAsync(
+        string project,
+        string accessToken,
+        Dispositivo dispositivo,
+        NotificacaoPushPendente notificacao,
+        CancellationToken ct)
+    {
+        var conteudo = JsonSerializer.Serialize(new
+        {
+            message = new
+            {
+                token = dispositivo.Token,
+                notification = new { title = notificacao.Titulo, body = notificacao.Mensagem },
+                data = DadosDoPush(notificacao),
+                android = new { priority = "HIGH" }
+            }
+        });
+        var resposta = await EnviarAoFcmAsync(project, accessToken, conteudo, ct);
+
+        // Token revogado antes do tempo: pede outro e tenta uma vez, para não perder a notificação.
+        if (resposta.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            cacheToken.Limpar();
+
+            if (await ObterAccessTokenAsync(ct) is { } novo)
+            {
+                accessToken = novo;
+                resposta.Dispose();
+                resposta = await EnviarAoFcmAsync(project, accessToken, conteudo, ct);
+            }
+        }
+
+        using var response = resposta;
+        if (response.IsSuccessStatusCode) return accessToken;
+
+        var error = await response.Content.ReadAsStringAsync(ct);
+        // Desativar apenas tokens explicitamente não registados: um ProjectId errado também dá 404.
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest
+            && error.Contains("UNREGISTERED", StringComparison.Ordinal))
+            await dispositivos.DesativarTokenInvalidoAsync(dispositivo.Token, ct);
+        LogRespostaFcm(logger, (int)response.StatusCode, notificacao.UtilizadorId, error.Length > 500 ? error[..500] : error, null);
+
+        return accessToken;
     }
 }

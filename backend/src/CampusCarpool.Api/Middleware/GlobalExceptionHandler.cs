@@ -9,10 +9,11 @@ namespace CampusCarpool.Api.Middleware;
 /// </summary>
 /// <remarks>
 /// <see cref="RegraDeNegocioException"/> → 409 (aviso no log), com a mensagem da exceção, que é escrita para o
-/// utilizador; lançam-na as entidades numa transição inválida e a gravação num conflito de concorrência. Qualquer
+/// utilizador; lançam-na as entidades numa transição inválida e a gravação num conflito de concorrência. 
+/// <see cref="BadHttpRequestException"/> → o código que o servidor lhe deu (413 num corpo demasiado grande). Qualquer
 /// outra → 500 (erro no log, com a exceção), com um texto genérico: a mensagem e a stack trace nunca vão para o
 /// cliente. Os erros previstos não passam por aqui: saem como <c>Resultado</c> e são traduzidos no
-/// <c>RespostasHttp</c> (DC-41). Até à I112 (BE-08) a resposta era um <c>ProblemDetails</c>.
+/// <c>RespostasHttp</c> (DC-41). Até à I112 a resposta era um <c>ProblemDetails</c>.
 /// </remarks>
 public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
@@ -43,6 +44,13 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             LogConflitoNegocio(logger, httpContext.TraceIdentifier, null);
             codigo = StatusCodes.Status409Conflict;
             mensagem = exception.Message;
+        }
+        else if (exception is BadHttpRequestException pedidoRecusado)
+        {
+            // O servidor recusou o próprio pedido (por exemplo, corpo acima do limite): mantém o código dele
+            // (RC28-01). É um erro de quem pede, por isso não vai para o log como falha.
+            codigo = pedidoRecusado.StatusCode;
+            mensagem = RespostasSemCorpo.MensagemPara(codigo);
         }
         else
         {

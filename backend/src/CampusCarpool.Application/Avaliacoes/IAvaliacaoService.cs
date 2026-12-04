@@ -31,7 +31,15 @@ public interface IAvaliacaoService
     /// <returns>A avaliação; erro 404 se não existir avaliação deste avaliador sobre este avaliado.</returns>
     Task<Resultado<AvaliacaoRegistada>> ObterMinhaAsync(Guid avaliadorId, Guid avaliadoId, CancellationToken ct);
 
-    /// <summary>Devolve a média e o número de avaliações recebidas por um utilizador (RF-F007-08 a RF-F007-10, BE-43).</summary>
+    /// <summary>
+    /// Indica uma viagem concluída em que <paramref name="avaliadorId"/> e <paramref name="avaliadoId"/> participaram,
+    /// para o perfil público poder criar a avaliação (UC-F007-01, RC27-D1). Usa a regra de elegibilidade do
+    /// <see cref="CriarAsync"/> (P-16): condutor, ou passageiro com participação aceite.
+    /// </summary>
+    /// <returns>A viagem (a mais recente); erro 404 para o próprio, para uma conta inexistente ou por confirmar, ou sem viagem em comum.</returns>
+    Task<Resultado<ViagemEmComum>> ObterViagemEmComumAsync(Guid avaliadorId, Guid avaliadoId, CancellationToken ct);
+
+    /// <summary>Devolve a média e o número de avaliações recebidas por um utilizador (RF-F007-08 a RF-F007-10, I112).</summary>
     /// <returns>A média e o contador, ou erro 404 se o utilizador não existir ou tiver a conta por confirmar.</returns>
     Task<Resultado<ResumoAvaliacoes>> ConsultarAsync(Guid utilizadorId, CancellationToken ct);
 }

@@ -104,7 +104,7 @@ public sealed class ApiIntegrationTests
     public async Task CT019_PerfilProprio_NaoExpoePasswordHash()
     {
         using var fixture = new DatabaseFixture();
-        // Conta confirmada: só estas têm sessão (o login recusa as outras) e só estas têm avaliações públicas (BE-14).
+        // Conta confirmada: só estas têm sessão (o login recusa as outras) e só estas têm avaliações públicas (I112).
         var user = new Utilizador { Email = "a@estg.ipp.pt", Nome = "A", PasswordHash = "HASH_SECRETO", EmailConfirmado = true };
         fixture.Db.Utilizadores.Add(user);
         await fixture.Db.SaveChangesAsync();

@@ -199,7 +199,7 @@ public sealed class GeometriaRotaTests : IDisposable
     }
 
     /// <summary>
-    /// Matriz 15, L1.5 e BE-44 (R5; SP-01 e D-SP-2, decisões de 17/11): quem tem um pedido pendente vê no mapa a mesma
+    /// I112 (SP-01 e D-SP-2, decisões de 17/11): quem tem um pedido pendente vê no mapa a mesma
     /// linha real guardada, mas só a origem e o destino como pontos (as paragens dos aceites ficam ocultas).
     /// </summary>
     [Fact]

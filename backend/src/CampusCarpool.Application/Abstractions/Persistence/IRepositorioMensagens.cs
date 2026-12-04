@@ -13,7 +13,7 @@ public interface IRepositorioMensagens
     Task<Mensagem?> ObterPorIdAsync(Guid mensagemId, CancellationToken ct);
 
     /// <summary>
-    /// Uma página da conversa entre dois utilizadores, nos dois sentidos (BE-13): as <paramref name="tamanho"/>
+    /// Uma página da conversa entre dois utilizadores, nos dois sentidos (I112): as <paramref name="tamanho"/>
     /// mensagens mais recentes anteriores a <paramref name="antesDe"/>, por ordem cronológica.
     /// </summary>
     /// <param name="utilizadorId">Utilizador autenticado.</param>
@@ -31,6 +31,6 @@ public interface IRepositorioMensagens
     /// <summary>
     /// A última mensagem de cada conversa do utilizador (uma por interlocutor), da mais recente para a mais antiga.
     /// </summary>
-    /// <remarks>Devolve as entidades, sem seguimento; o resumo da conversa monta-se no serviço (BE-07).</remarks>
+    /// <remarks>Devolve as entidades, sem seguimento; o resumo da conversa monta-se no serviço (I112).</remarks>
     Task<IReadOnlyList<Mensagem>> ListarUltimasMensagensAsync(Guid utilizadorId, CancellationToken ct);
 }

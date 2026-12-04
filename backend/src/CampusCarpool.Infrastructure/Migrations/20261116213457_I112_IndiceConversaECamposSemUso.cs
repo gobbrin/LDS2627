@@ -6,9 +6,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace CampusCarpool.Infrastructure.Migrations
 {
     /// <summary>
-    /// Migration única da I112: retira os campos sem uso <c>Mensagens.ViagemId</c> (BE-22, DEF-BE-051) e
-    /// <c>Avisos.CondutorId</c> (o autor é sempre o condutor da viagem; BE-33, DEF-BE-050) e cria o índice da conversa
-    /// <c>(RemetenteId, DestinatarioId, EnviadoEm)</c> (BE-13, BE-33), que substitui o índice só de <c>RemetenteId</c>.
+    /// Migration única da I112: retira os campos sem uso <c>Mensagens.ViagemId</c> (DEF-BE-051) e
+    /// <c>Avisos.CondutorId</c> (o autor é sempre o condutor da viagem; DEF-BE-050) e cria o índice da conversa
+    /// <c>(RemetenteId, DestinatarioId, EnviadoEm)</c> (conversa de 1 para 1), que substitui o índice só de <c>RemetenteId</c>.
     /// </summary>
     public partial class I112_IndiceConversaECamposSemUso : Migration
     {

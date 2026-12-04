@@ -10,6 +10,7 @@ import pt.ipca.g15.campuscarpool.data.repository.ViagemRepository
 import pt.ipca.g15.campuscarpool.domain.model.Resultado
 import pt.ipca.g15.campuscarpool.domain.model.ViagemDoCondutor
 
+/** Estado da lista das viagens ativas do condutor. */
 data class EstadoMinhasViagens(
     val aCarregar: Boolean = false,
     /** Distingue «ainda sem resposta» de «sem viagens». */
@@ -18,10 +19,12 @@ data class EstadoMinhasViagens(
     val erro: String? = null
 )
 
+/** Lista das viagens ativas do condutor (RF-F002-15). */
 class MinhasViagensViewModel(private val viagens: ViagemRepository) : ViewModel() {
     private val atual = MutableStateFlow(EstadoMinhasViagens())
     val estado = atual.asStateFlow()
 
+    /** Lê as viagens ativas; ignora o pedido se já houver uma leitura a decorrer. */
     fun carregar() {
         if (atual.value.aCarregar) return
         atual.update { it.copy(aCarregar = true, erro = null) }

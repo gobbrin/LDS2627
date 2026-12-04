@@ -80,7 +80,7 @@ public sealed class Participacao
     /// </summary>
     /// <remarks>
     /// As regras que dependem da viagem (estado, lugares, mesmo local) ficam no serviço, que as verifica antes com as
-    /// mensagens para o utilizador. Aqui garante-se só o que o pedido tem de cumprir sozinho (BE-16).
+    /// mensagens para o utilizador. Aqui garante-se só o que o pedido tem de cumprir sozinho (I112).
     /// </remarks>
     /// <param name="viagemId">Viagem pedida.</param>
     /// <param name="passageiroId">Passageiro que pede.</param>
@@ -207,6 +207,7 @@ public sealed class Participacao
         Estado = EstadoParticipacao.Cancelada;
     }
 
+    // Só deixa prosseguir a aceitação, rejeição ou o cancelamento por conclusão enquanto o pedido está pendente (RF-F004-10, RF-F004-12 e RF-F004-19).
     private void GarantirPendente()
     {
         if (!EstaPendente)

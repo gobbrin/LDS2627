@@ -19,6 +19,7 @@ import pt.ipca.g15.campuscarpool.ui.EcraDeslocavel
 import pt.ipca.g15.campuscarpool.ui.MensagemErro
 import pt.ipca.g15.campuscarpool.ui.Titulo
 
+/** Ecrã de registo (RF-F001-02); depois do 202 mostra o passo seguinte (confirmar a conta). */
 @Composable fun RegistoScreen(
     estado: EstadoRegisto,
     registar: (String, String, String, String) -> Unit,
@@ -27,7 +28,7 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
     confirmarConta: () -> Unit,
     voltar: () -> Unit
 ) {
-    if (estado.concluido != null || estado.emailNaoEnviado != null) {
+    if (estado.concluido != null) {
         ContaCriada(estado, irParaEntrada, pedirLigacao, confirmarConta)
         return
     }
@@ -97,6 +98,8 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
     }
 }
 
+// Ecrã depois de criar a conta: pede para verificar o email e permite usar
+// a ligação recebida, pedir outra para o mesmo email ou voltar à entrada.
 @Composable private fun ContaCriada(
     estado: EstadoRegisto,
     irParaEntrada: () -> Unit,
@@ -104,13 +107,9 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
     confirmarConta: () -> Unit
 ) {
     EcraDeslocavel {
-        if (estado.emailNaoEnviado != null) {
-            Titulo(stringResource(R.string.falta_confirmacao))
-            MensagemErro(estado.emailNaoEnviado)
-        } else {
-            Titulo(stringResource(R.string.verifica_email))
-            Text(estado.concluido.orEmpty())
-        }
+        // O registo responde sempre 202 e o email segue em segundo plano (I112).
+        Titulo(stringResource(R.string.verifica_email))
+        Text(estado.concluido.orEmpty())
         Button(onClick = confirmarConta) { Text(stringResource(R.string.ja_tenho_ligacao)) }
         TextButton(onClick = { pedirLigacao(estado.email) }) {
             Text(stringResource(R.string.pedir_nova_ligacao))

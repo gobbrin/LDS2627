@@ -33,7 +33,7 @@ public sealed class PipelineHttpTests
             new { email = app.CriarUtilizador("Utilizador").Email, password = AplicacaoReal.PalavraPasse });
 
     /// <summary>
-    /// Verifica que a resposta tem o código esperado e só o campo <c>erro</c>, com a mensagem esperada (BE-08).
+    /// Verifica que a resposta tem o código esperado e só o campo <c>erro</c>, com a mensagem esperada (I112).
     /// </summary>
     private static async Task AssertSoCampoErroAsync(HttpResponseMessage resposta, HttpStatusCode codigo, string mensagem)
     {
@@ -47,7 +47,7 @@ public sealed class PipelineHttpTests
         Assert.Equal(mensagem, campo.Value.GetString());
     }
 
-    /// <summary>Uma exceção inesperada dá 500 com <c>{ erro }</c> genérico, sem a mensagem nem a stack trace (BE-08).</summary>
+    /// <summary>Uma exceção inesperada dá 500 com <c>{ erro }</c> genérico, sem a mensagem nem a stack trace (I112).</summary>
     [Fact]
     public async Task I110_88_ExcecaoInesperada_Devolve500SemDetalhesInternos()
     {
@@ -64,7 +64,7 @@ public sealed class PipelineHttpTests
 
     /// <summary>
     /// Um conflito de concorrência chega como <see cref="RegraDeNegocioException"/> e dá 409 com a mensagem em
-    /// <c>{ erro }</c> (BE-08).
+    /// <c>{ erro }</c> (I112).
     /// </summary>
     [Fact]
     public async Task I110_89_RegraDeNegocio_Devolve409ComAMensagem()
@@ -77,7 +77,7 @@ public sealed class PipelineHttpTests
         await AssertSoCampoErroAsync(resposta, HttpStatusCode.Conflict, "Mensagem para o utilizador.");
     }
 
-    /// <summary>BE-08: corpo que não é JSON dá 415 com <c>{ erro }</c> em português (DEF-BE-047).</summary>
+    /// <summary>Corpo que não é JSON dá 415 com <c>{ erro }</c> em português (DEF-BE-047).</summary>
     [Fact]
     public async Task I112_13_CorpoQueNaoEJson_Devolve415ComErro()
     {
@@ -93,7 +93,7 @@ public sealed class PipelineHttpTests
             "O corpo do pedido tem de ser JSON (Content-Type: application/json).");
     }
 
-    /// <summary>BE-08: método errado num endereço que existe dá 405 com <c>{ erro }</c>.</summary>
+    /// <summary>Método errado num endereço que existe dá 405 com <c>{ erro }</c>.</summary>
     [Fact]
     public async Task I112_14_MetodoErrado_Devolve405ComErro()
     {
@@ -105,7 +105,7 @@ public sealed class PipelineHttpTests
         await AssertSoCampoErroAsync(resposta, HttpStatusCode.MethodNotAllowed, "Método não permitido neste endereço.");
     }
 
-    /// <summary>BE-25: um campo que o pedido não conhece, ou com o tipo errado, dá 400 em vez de ser ignorado.</summary>
+    /// <summary>Um campo que o pedido não conhece, ou com o tipo errado, dá 400 em vez de ser ignorado.</summary>
     [Theory]
     [InlineData("{\"email\":\"a@ipca.pt\",\"password\":\"x\",\"admin\":true}")]
     [InlineData("{\"email\":123,\"password\":\"x\"}")]
@@ -121,6 +121,26 @@ public sealed class PipelineHttpTests
             resposta,
             HttpStatusCode.BadRequest,
             "Pedido inválido: campo em falta, a mais ou com tipo errado.");
+    }
+
+    /// <summary>
+    /// RC22-D3 (comportamento documentado na API v06): um campo de valor (número ou data) em falta não dá
+    /// «Pedido inválido…»; toma o valor por omissão (0 ou 0001-01-01) e cai na validação do serviço, que responde
+    /// 400 com a mensagem dessa regra.
+    /// </summary>
+    [Theory]
+    [InlineData("{\"origem\":\"Porto\",\"destino\":\"Braga\",\"partidaEm\":\"2099-01-01T09:00:00Z\"}", "O número de lugares tem de estar entre 1 e 8.")]
+    [InlineData("{\"origem\":\"Porto\",\"destino\":\"Braga\",\"lugares\":3}", "A hora de partida tem de vir em UTC (terminada em Z).")]
+    public async Task I112_138_CampoDeValorEmFalta_DaAMensagemDaValidacao(string corpo, string mensagem)
+    {
+        using var app = new AplicacaoReal();
+        using var cliente = app.ClienteDe(app.CriarUtilizador("Condutor"));
+        using var conteudo = new StringContent(corpo, Encoding.UTF8, "application/json");
+
+        using var resposta = await cliente.PostAsync("/api/v1/viagens", conteudo);
+
+        await AssertSoCampoErroAsync(resposta, HttpStatusCode.BadRequest, mensagem);
+        Assert.Equal(0, app.NaBaseDeDados(db => db.Viagens.Count()));
     }
 
     [Fact]
@@ -162,7 +182,7 @@ public sealed class PipelineHttpTests
         using var semToken = await anonimo.GetAsync("/api/v1/nao-existe");
         using var comToken = await comSessao.GetAsync("/api/v1/nao-existe");
 
-        // 401 sem corpo (exceção do contrato); 404 com { erro } (BE-08).
+        // 401 sem corpo (exceção do contrato); 404 com { erro } (I112).
         Assert.Equal(HttpStatusCode.Unauthorized, semToken.StatusCode);
         Assert.Equal(string.Empty, await semToken.Content.ReadAsStringAsync());
         await AssertSoCampoErroAsync(comToken, HttpStatusCode.NotFound, "Endereço não encontrado.");

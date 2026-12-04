@@ -7,7 +7,7 @@ using Xunit;
 namespace CampusCarpool.Tests;
 
 /// <summary>
-/// Verificações das respostas de erro: o código e a mensagem do corpo <c>{ erro }</c> (BE-09, I112).
+/// Verificações das respostas de erro: o código e a mensagem do corpo <c>{ erro }</c> (I112).
 /// </summary>
 /// <remarks>
 /// Verificar só o código deixava passar um erro pelo motivo errado (por exemplo, um email não académico recusado

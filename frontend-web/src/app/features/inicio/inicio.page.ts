@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SessaoService } from '../../core/sessao.service';
+// Apresenta a finalidade do Campus Carpool e dá ao visitante acesso ao registo (RF-F001-01).
 @Component({
   selector: 'app-inicio-page',
   imports: [RouterLink],

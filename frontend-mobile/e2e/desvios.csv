@@ -1,0 +1,22 @@
+Cenário;Tipo;Desvio
+TSM-010;Em parte;Reinício a frio simulado: recriação da atividade e SessaoManager novo sobre o mesmo armazenamento cifrado (matar o processo mataria o teste).
+TSM-011;Forma;A sexta ligação é tentada pela API (com cinco, a app esconde o formulário).
+TSM-016;Forma;UTC confirmado pelo instante gravado e devolvido com Z pela API, não pela captura do corpo do pedido.
+TSM-021;Forma;A app não navega para a gestão da viagem de outro condutor; a recusa confirma-se pela API (403 e 409).
+TSM-023;Em parte;Variante TalkBack verificada pela semântica (separador selecionado, rota lida «para»), não pela leitura do TalkBack.
+TSM-027;Em parte;Mosaicos do mapa sem Internet; linha e marcadores lidos da MapView. A variante «Traçado aproximado» só nos testes unitários (RotaNoMapaTest).
+TSM-040;Em parte;Concorrência real fora da suite (o anfitrião usa SQLite em memória, sem controlo de concorrência, também na pipeline): o 409 provoca-se de forma determinística (decisão pela API com o pedido ainda no ecrã). A variante concorrente com SQL Server não é executada: desvio declarado (decisão do Vítor, 02/12).
+TSM-052;Não executado;Sem Firebase real no emulador: a app não obtém token FCM. Verificação manual com o FCM configurado; contrato e testes unitários do push existentes.
+TSM-053;Em parte;O toque simula-se com o Intent que o push abriria; a receção real pelo FCM fica de fora.
+TSM-054;Em parte;Permissão negada (botão de recusa do Android) e novo pedido verificados; a remoção do token no fim da sessão precisa de um token FCM real.
+TSM-057;Em parte;Release inspecionada e posta à prova na compilação, não instalada; a comparação das rotas com a web fica nos testes de contrato do backend.
+TSM-060;Não executado;Limitador de pedidos desligado no anfitrião de teste (§3; decisão do Vítor, como na web). Coberto pelos testes do backend; o cenário exige um anfitrião isolado com o limitador ativo.
+TSM-061;Em parte;Segundo plano verificado pelo manifesto, pelos serviços declarados e pelas autorizações, não pela observação do processo em segundo plano.
+TSM-062;Em parte;A tradução e a ação sugerida só são verificadas em parte. O 429 não se provoca: limitador desligado no anfitrião de teste.
+TSM-063;Em parte;A rede real (modo de avião) só se corta para o aviso «Sem ligação»; guardar e carregar a lista sem ligação usam o corte da ligação pelo anfitrião (AUX-13), a mesma falha de rede na app, sem tocar no ecrã com o emulador sem rede.
+TSM-064;Forma;Fuso mudado com AlarmManager.setTimeZone (permissão da shell); datas relativas ao dia da execução (próximos 15/12 e 15/07).
+TSM-065;Não executado;Cada execução da suite corre numa só versão do Android (local: API 37, pipeline: API 36). O Android 10 (API 29) corre à parte, só num lançamento manual da pipeline (frontend-mobile-ci.yml, sem o TSM-054) e com resultados próprios, ainda sem execução registada.
+TSM-066;Não executado;Quality gates e bloqueio verificam-se na pipeline, não no emulador: job sistema-mobile em frontend-mobile-ci.yml e gate-sistema em sistema-ci.yml (I095 e I096), ainda sem execução registada no GitHub.
+TSM-073;Em parte;Linha e marcadores lidos da MapView (como o TSM-027).
+TSM-074;Em parte;Verifica o bilhete antes da ligação e o endereço sem token; a religação (novo bilhete) não é forçada no emulador e fica coberta pelo teste unitário HubTempoRealTest.religarPedeUmBilheteNovo.
+TSM-078;Em parte;Cabeçalhos e regiões vivas verificados pela semântica; a leitura com o TalkBack é manual.

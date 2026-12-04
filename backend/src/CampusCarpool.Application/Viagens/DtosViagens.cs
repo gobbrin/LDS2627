@@ -18,6 +18,10 @@ public sealed record ViagemCriada(
 /// <param name="Destino">Destino.</param>
 /// <param name="PartidaEm">Data e hora de partida.</param>
 /// <param name="LugaresDisponiveis">Lugares livres.</param>
+/// <param name="LugaresOferecidos">
+/// Lugares que o condutor ofereceu (RF-F002-01, P-11). O ecrã de alteração parte deste valor; antes só vinha na lista
+/// paginada das viagens do condutor.
+/// </param>
 /// <param name="Estado">Estado da viagem.</param>
 /// <param name="DistanciaKm">Distância da rota atual.</param>
 /// <param name="DuracaoMinutos">Duração da rota atual.</param>
@@ -26,12 +30,18 @@ public sealed record ViagemCriada(
 /// <param name="PontosAdicionais">Número de pontos adicionais da rota.</param>
 /// <param name="EstimativaCusto">Estimativa; <c>null</c> se não for possível calculá-la.</param>
 /// <param name="EstimativaIndisponivelMotivo">Motivo de não haver estimativa (RF-F008-12).</param>
+/// <param name="MinhaParticipacao">
+/// Pedido pendente ou aceite de quem consulta nesta viagem (RF-F004-06, RF-F004-14), ou <c>null</c>: sem pedido, pedido
+/// rejeitado ou cancelado, ou o próprio condutor. Os clientes mostram o estado do pedido sem lerem o histórico e só
+/// pedem os passageiros com o pedido aceite (P-13).
+/// </param>
 public sealed record DetalhesViagem(
     Guid Id,
     string Origem,
     string Destino,
     DateTime PartidaEm,
     int LugaresDisponiveis,
+    int LugaresOferecidos,
     string Estado,
     decimal? DistanciaKm,
     int? DuracaoMinutos,
@@ -39,7 +49,13 @@ public sealed record DetalhesViagem(
     CondutorViagem? Condutor,
     int PontosAdicionais,
     ResultadoEstimativaCusto? EstimativaCusto,
-    string? EstimativaIndisponivelMotivo);
+    string? EstimativaIndisponivelMotivo,
+    ParticipacaoPropria? MinhaParticipacao);
+
+/// <summary>Participação do próprio utilizador numa viagem, no detalhe (<c>minhaParticipacao</c>).</summary>
+/// <param name="Id">Identificador da participação (o que <c>POST /participacoes/{id}/cancelar</c> recebe).</param>
+/// <param name="Estado"><c>Pendente</c> ou <c>Aceite</c>.</param>
+public sealed record ParticipacaoPropria(Guid Id, string Estado);
 
 /// <summary>Viagem nos resultados da pesquisa, com o condutor e os pontos adicionais (RF-F003-03, RF-F003-04).</summary>
 public sealed record ViagemEncontrada(

@@ -117,6 +117,26 @@ public sealed class RotaViagemFalsa : IRotaService
         => Task.FromResult<IReadOnlyList<Coordenadas>?>(null);
 }
 
+/// <summary>
+/// Autenticação falsa que só responde se um token foi revogado (o hub precisa dela, RC26-04); o resto não é usado.
+/// </summary>
+public sealed class AutenticacaoSoRevogacaoFalsa : IAutenticacaoService
+{
+    /// <summary>Os <c>jti</c> dos tokens revogados.</summary>
+    public HashSet<string> Revogados { get; } = [];
+
+    /// <summary>Se preenchida, a consulta da revogação falha com esta exceção (RV66-05).</summary>
+    public Exception? Falha { get; set; }
+
+    public Task<bool> TokenRevogadoAsync(string jti, CancellationToken ct) =>
+        Falha is null ? Task.FromResult(Revogados.Contains(jti)) : Task.FromException<bool>(Falha);
+    public Task<Resultado> RegistarAsync(string nome, string email, string palavraPasse, CancellationToken ct) => throw new NotSupportedException();
+    public Task<Resultado> ReenviarConfirmacaoAsync(string email, CancellationToken ct) => throw new NotSupportedException();
+    public Task<Resultado> ConfirmarContaAsync(string token, CancellationToken ct) => throw new NotSupportedException();
+    public Task<Resultado<SessaoIniciada>> IniciarSessaoAsync(string email, string palavraPasse, CancellationToken ct) => throw new NotSupportedException();
+    public Task TerminarSessaoAsync(string jti, DateTime? expiraEm, Guid? utilizadorId, string? tokenDispositivo, CancellationToken ct) => throw new NotSupportedException();
+}
+
 /// <summary>Unidade de trabalho falsa, que conta as gravações. Com <see cref="Falha"/> simula um conflito de concorrência.</summary>
 public sealed class UnidadeDeTrabalhoFalsa : IUnidadeDeTrabalho
 {
@@ -346,7 +366,7 @@ public sealed class MapasFalsos : HttpMessageHandler
         return new CampusCarpool.Infrastructure.Integrations.ServicoMapasRotas(new HttpClient(this, disposeHandler: false), configuracao);
     }
 
-    /// <summary>Tempo que cada pedido demora a responder (para o limite de 10 s por operação, BE-11).</summary>
+    /// <summary>Tempo que cada pedido demora a responder (para o limite de 10 s por operação, I112).</summary>
     public TimeSpan Atraso { get; set; } = TimeSpan.Zero;
 
     /// <summary>Todos os pedidos recebidos, incluindo os que respondem com falha (os contadores por tipo só contam os com sucesso).</summary>

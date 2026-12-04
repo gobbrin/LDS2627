@@ -237,7 +237,7 @@ public sealed class SimulacoesIntegrationTests
             new SimulacoesController.SimularPedido(f.Pedido.Id), default));
     }
 
-    /// <summary>BE-26: numa viagem cheia não há nada a simular; 409, sem chamar os mapas.</summary>
+    /// <summary>Numa viagem cheia não há nada a simular; 409, sem chamar os mapas.</summary>
     [Fact]
     public async Task I112_16_ViagemCheia_Devolve409()
     {
@@ -258,7 +258,7 @@ public sealed class SimulacoesIntegrationTests
         f.Pedido.Destino = null;
         f.Pedido.DestinoLatitude = null;
         f.Pedido.DestinoLongitude = null;
-        // Pedidos sem pontos só existem como dados antigos (anteriores ao CHECK de BE-33).
+        // Pedidos sem pontos só existem como dados antigos (anteriores ao CHECK da I112).
         await f.Db.GravarDadosAntigosAsync();
         RespostasDeErro.AssertErro(await f.Controller(f.Condutor.Id).Simular(f.Viagem.Id,
             new SimulacoesController.SimularPedido(f.Pedido.Id), default), 400, "O pedido deve indicar recolha ou destino.");

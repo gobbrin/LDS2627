@@ -21,7 +21,7 @@ public sealed record PedidoCriado(
 
 /// <summary>Resultado da simulação: rota original e simulada (distância em km, duração em minutos, ordem dos pontos) e o desvio.</summary>
 /// <remarks>
-/// <c>RotaSimulada</c> (BE-35, D-2, I112) é a rota se o pedido for aceite, no formato de <c>GET /rotas/viagens/{id}</c>:
+/// <c>RotaSimulada</c> (I112, D-2) é a rota se o pedido for aceite, no formato de <c>GET /rotas/viagens/{id}</c>:
 /// pontos com coordenadas, troços, custo com o novo passageiro e a linha do mapa (<c>geometriaAproximada</c> a
 /// <c>false</c> quando vem da HERE). Os campos anteriores mantêm-se.
 /// </remarks>
@@ -77,7 +77,7 @@ public sealed record SimulacaoNovoPedido(
 /// <summary>Passageiro aceite de uma viagem. Um ponto a <c>null</c> segue a origem ou o destino da viagem (P-20).</summary>
 /// <param name="Id">
 /// Id da participação: só o condutor o recebe; para um passageiro é <c>null</c>, para não ver as participações dos
-/// outros (BE-37, como o BE-06 fez na rota).
+/// outros (I112, como os pontos da rota, que também não a levam).
 /// </param>
 /// <param name="PassageiroId">Passageiro (para abrir o perfil ou enviar mensagem).</param>
 /// <param name="Nome">Nome do passageiro.</param>

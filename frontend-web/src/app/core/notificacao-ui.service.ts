@@ -8,11 +8,13 @@ export interface OpcoesNotificacao {
   manterAoNavegar?: boolean;
 }
 
+// Disponibiliza à interface uma mensagem de sucesso ou erro e gere a sua duração entre páginas.
 @Injectable({ providedIn: 'root' })
 export class NotificacaoUiService {
   readonly mensagem = signal<{ tipo: 'erro' | 'sucesso'; texto: string } | null>(null);
   private manterNaProxima = false;
 
+  // Limpa a mensagem ao concluir uma navegação, salvo quando foi pedida a sua conservação nessa transição.
   constructor() {
     inject(Router)
       .events.pipe(
@@ -36,6 +38,7 @@ export class NotificacaoUiService {
     this.mensagem.set(null);
   }
 
+  // Publica o texto e o tipo da mensagem e guarda se deve sobreviver à próxima navegação.
   private mostrar(tipo: 'erro' | 'sucesso', texto: string, opcoes?: OpcoesNotificacao) {
     this.manterNaProxima = opcoes?.manterAoNavegar ?? false;
     this.mensagem.set({ tipo, texto });

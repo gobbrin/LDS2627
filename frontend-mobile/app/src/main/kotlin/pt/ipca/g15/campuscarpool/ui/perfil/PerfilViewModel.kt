@@ -12,6 +12,7 @@ import pt.ipca.g15.campuscarpool.domain.model.PerfilProprio
 import pt.ipca.g15.campuscarpool.domain.model.PerfilPublico
 import pt.ipca.g15.campuscarpool.domain.model.Resultado
 
+/** Estado do perfil próprio: leitura, edição e ligações externas. */
 data class EstadoPerfil(
     val aCarregar: Boolean = false,
     val perfil: PerfilProprio? = null,
@@ -27,6 +28,7 @@ data class EstadoPerfil(
     val ligacoesAdicionadas: Int = 0
 )
 
+/** Estado do perfil público de outro utilizador. */
 data class EstadoPerfilPublico(
     val aCarregar: Boolean = false,
     val perfil: PerfilPublico? = null,
@@ -41,6 +43,7 @@ class PerfilViewModel(private val perfis: PerfilRepository) : ViewModel() {
     private val publicoAtual = MutableStateFlow(EstadoPerfilPublico())
     val publico = publicoAtual.asStateFlow()
 
+    /** Lê o perfil próprio (RF-F001-20). */
     fun carregarProprio() {
         if (atual.value.aCarregar) return
         atual.update { it.copy(aCarregar = true, erro = null) }
@@ -55,6 +58,7 @@ class PerfilViewModel(private val perfis: PerfilRepository) : ViewModel() {
         }
     }
 
+    /** Lê o perfil público de `id` (RF-F001-19); 404 mostra «não encontrado». */
     fun carregarPublico(id: String) {
         if (publicoAtual.value.aCarregar) return
         publicoAtual.value = EstadoPerfilPublico(aCarregar = true)
@@ -69,6 +73,7 @@ class PerfilViewModel(private val perfis: PerfilRepository) : ViewModel() {
         }
     }
 
+    /** Valida e guarda nome, curso e instituição (RF-F001-14). */
     fun guardar(nome: String, curso: String, instituicao: String) {
         if (atual.value.aGuardar) return
         val erros = ValidacaoFormularios.perfil(nome, curso, instituicao)
@@ -94,8 +99,10 @@ class PerfilViewModel(private val perfis: PerfilRepository) : ViewModel() {
         }
     }
 
+    /** A navegação já voltou depois de guardar. */
     fun consumirGuardado() = atual.update { it.copy(guardado = false) }
 
+    /** Valida e acrescenta uma ligação externa (RF-F001-15). */
     fun adicionarLigacao(url: String, descricao: String) {
         if (atual.value.aAlterarLigacoes) return
         val erros = ValidacaoFormularios.ligacao(url, descricao)
@@ -119,6 +126,7 @@ class PerfilViewModel(private val perfis: PerfilRepository) : ViewModel() {
         }
     }
 
+    /** Remove uma ligação externa e volta a ler o perfil. */
     fun removerLigacao(id: String) {
         if (atual.value.aAlterarLigacoes) return
         atual.update { it.copy(aAlterarLigacoes = true, erroLigacoes = null) }
@@ -138,6 +146,7 @@ class PerfilViewModel(private val perfis: PerfilRepository) : ViewModel() {
         }
     }
 
+    // Publica a falha ao alterar ligações e, quando pedido, tenta repor o perfil com a versão atual do servidor.
     private suspend fun falhaNasLigacoes(falha: Resultado.Falha, recarregar: Boolean) {
         val perfil = (if (recarregar) perfis.obterProprio() else null) as? Resultado.Sucesso
         atual.update {

@@ -12,6 +12,7 @@ import { LigacaoPerfil, PerfilProprio } from '../../shared/models/perfil';
 import { LigacoesPerfilComponent } from './ligacoes-perfil.component';
 import { PerfilPage } from './perfil.page';
 import { By } from '@angular/platform-browser';
+import { alertasDeCampo, descricaoDoFoco } from '../../../testing/acessibilidade';
 
 describe('I070 — perfil próprio', () => {
   const base = 'http://localhost:5100/api/v1';
@@ -158,6 +159,32 @@ describe('I070 — perfil próprio', () => {
       expect(raiz.querySelector('input[type="email"], #email')).toBeNull();
     });
 
+    it('RC21-11: ao guardar com erros, o foco vai para o primeiro campo inválido', async () => {
+      const { harness, pagina, raiz } = await abrirEdicao();
+      pagina.formulario.controls.curso.setValue('c'.repeat(151));
+      botao(raiz, 'Guardar')?.focus();
+      pagina.guardar();
+      harness.detectChanges();
+      http.expectNone(urlPerfil);
+      expect(document.activeElement?.id).toBe('curso');
+      // RC28-05: o erro de campo não é um alerta; é lido com o campo focado.
+      expect(alertasDeCampo(raiz)).toBe(0);
+      expect(descricaoDoFoco()).toContain('O curso tem no máximo 150 caracteres.');
+    });
+
+    it('RC21-11: ao adicionar uma ligação inválida, o foco vai para o endereço', async () => {
+      const { harness, ligacoes, raiz } = await abrirEdicao();
+      ligacoes.formulario.setValue({ url: 'sem-esquema', descricao: '' });
+      botao(raiz, 'Adicionar ligação')?.focus();
+      ligacoes.adicionar();
+      harness.detectChanges();
+      http.expectNone(urlLigacoes);
+      expect(document.activeElement?.id).toBe('url');
+      // RC28-05: o erro de campo não é um alerta; é lido com o campo focado.
+      expect(alertasDeCampo(raiz)).toBe(0);
+      expect(descricaoDoFoco()).toContain('http:// ou https://');
+    });
+
     it('preenche com vazio o curso e a instituição por indicar', async () => {
       const { pagina } = await abrirEdicao(perfil({ curso: null, instituicao: null }));
       expect(pagina.formulario.getRawValue().curso).toBe('');
@@ -262,10 +289,10 @@ describe('I070 — perfil próprio', () => {
       const { harness, pagina, raiz } = await abrirEdicao();
       pagina.formulario.controls.nome.setValue('Ana Costa');
       pagina.guardar();
-      recusar(urlPerfil, 400, 'Dados de perfil inválidos.');
+      recusar(urlPerfil, 400, 'O curso tem no máximo 150 caracteres.');
       harness.detectChanges();
       expect(raiz.querySelector('form [role="alert"]')?.textContent).toContain(
-        'Dados de perfil inválidos.',
+        'O curso tem no máximo 150 caracteres.',
       );
       expect(ui.mensagem()).toBeNull();
       expect(pagina.aEditar()).toBeTrue();
@@ -398,13 +425,17 @@ describe('I070 — perfil próprio', () => {
       adicionar(ligacoes, 'https://exemplo.pt/6');
       recusar(urlLigacoes, 400, 'O perfil já tem o número máximo de ligações.');
       harness.detectChanges();
-      expect(raiz.querySelector('form:last-of-type [role="alert"]')?.textContent).toContain(
+      expect(raiz.querySelector('.gestao-ligacoes [role="alert"]')?.textContent).toContain(
         'número máximo',
       );
       http.expectOne(urlPerfil).flush(perfil({ ligacoesExternas: cinco }));
       harness.detectChanges();
       expect(raiz.querySelectorAll('.gestao-ligacoes li').length).toBe(5);
       expect(textos(raiz)).toContain('Atingiste o máximo de 5 ligações');
+      // V1-09, AT-WEB-F001-27: o formulário desaparece, mas o erro da API continua à vista.
+      expect(raiz.querySelector('.gestao-ligacoes [role="alert"]')?.textContent).toContain(
+        'O perfil já tem o número máximo de ligações.',
+      );
     });
 
     it('sem ligação mostra o erro, mantém o texto e não recarrega', async () => {
@@ -455,6 +486,14 @@ describe('I070 — perfil próprio', () => {
       http.expectNone(urlRemover);
       expect(textos(raiz)).toContain('Remover esta ligação?');
       expect(document.activeElement?.id).toBe('manter-l1');
+    });
+
+    it('RC21-12: os botões da confirmação apontam para a pergunta', async () => {
+      const { raiz } = await aConfirmar();
+      const pergunta = raiz.querySelector('#pergunta-l1');
+      expect(pergunta?.textContent).toContain('Remover esta ligação?');
+      expect(botao(raiz, 'Não')?.getAttribute('aria-describedby')).toBe('pergunta-l1');
+      expect(botao(raiz, 'Sim, remover')?.getAttribute('aria-describedby')).toBe('pergunta-l1');
     });
 
     it('identifica cada botão de remover para leitores de ecrã', async () => {

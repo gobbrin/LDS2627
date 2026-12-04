@@ -20,7 +20,7 @@ namespace CampusCarpool.Infrastructure.Integrations;
 /// a Application responde 504. Se a reserva também falhar, a exceção dela sobe (502 ou 504), como antes.</item>
 /// </list>
 /// <para>Um resultado «não encontrado» (<c>null</c>) não é uma falha: não se pergunta à reserva.</para>
-/// <para>Memória das geocodificações (BE-38 a, D-3): o texto normalizado (sem espaços nas pontas, sem distinguir
+/// <para>Memória das geocodificações (I112, D-3): o texto normalizado (sem espaços nas pontas, sem distinguir
 /// maiúsculas, a regra de <c>RegraMesmoLocal</c>) dá as coordenadas durante <see cref="ValidadeDaGeocodificacao"/>.
 /// Assim, pré-visualizar (<c>POST /rotas/calcular</c>) e criar a viagem logo a seguir não geocodifica duas vezes. Só se
 /// guardam locais encontrados. A rota não se guarda aqui.</para>

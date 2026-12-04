@@ -1,4 +1,5 @@
 import { Component, input } from '@angular/core';
+import { mediaComUmaCasa } from '../../shared/classificacao';
 import { PerfilPublico } from '../../shared/models/perfil';
 
 /** Campos de P-10, comuns ao perfil próprio e ao de outro utilizador. */
@@ -34,20 +35,20 @@ import { PerfilPublico } from '../../shared/models/perfil';
       </div>
       <div>
         <dt>Avaliações</dt>
-        <dd>{{ classificacao(p.classificacaoMedia) }}</dd>
+        <dd>{{ classificacao(p.classificacaoMedia, p.totalAvaliacoes) }}</dd>
       </div>
     </dl>`,
 })
 export class DadosPerfilComponent {
   readonly perfil = input.required<PerfilPublico>();
 
-  // RF-F007-10: média com 1 casa decimal.
-  classificacao(media: number | null) {
+  /**
+   * RF-F007-08, RF-F007-10: só a média (1 casa decimal) e o número de avaliações, sem lista nem
+   * autores (contrato I112). Exemplo: «4,5 / 5 (3 avaliações)».
+   */
+  classificacao(media: number | null, total: number) {
     if (media === null) return 'Sem avaliações';
-    const texto = media.toLocaleString('pt-PT', {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    });
-    return `${texto} / 5`;
+    const contagem = total === 1 ? '1 avaliação' : `${total} avaliações`;
+    return `${mediaComUmaCasa(media)} / 5 (${contagem})`;
   }
 }

@@ -11,11 +11,11 @@ namespace CampusCarpool.Tests.Integration;
 
 /// <summary>
 /// Trabalhadores em segundo plano da conclusão das viagens (UC-F002-05, RF-F002-12) e dos emails de confirmação
-/// (RF-F001-06, BE-12): o ciclo continua depois de uma falha e termina quando a aplicação para.
+/// (RF-F001-06, I112): o ciclo continua depois de uma falha e termina quando a aplicação para.
 /// </summary>
 /// <remarks>
 /// Os trabalhadores são os reais; só o serviço que eles chamam é falso. O teste espera por sinais
-/// (<see cref="TaskCompletionSource"/>) com o limite <see cref="AplicacaoReal.EsperaMaxima"/>, nunca por tempos fixos (R1).
+/// (<see cref="TaskCompletionSource"/>) com o limite <see cref="AplicacaoReal.EsperaMaxima"/>, nunca por tempos fixos.
 /// A lógica da conclusão (que viagens concluir) está em <see cref="ConclusaoViagensTests"/>.
 /// </remarks>
 public sealed class TrabalhadoresSegundoPlanoTests
@@ -181,7 +181,7 @@ public sealed class TrabalhadoresSegundoPlanoTests
     }
 
     /// <summary>
-    /// BE-39: com a fila de emails cheia e o trabalhador parado, enfileirar não espera; o email a mais é descartado
+    /// Com a fila de emails cheia e o trabalhador parado, enfileirar não espera; o email a mais é descartado
     /// e o primeiro continua na fila.
     /// </summary>
     [Fact]

@@ -12,7 +12,10 @@ public interface IRepositorioDispositivos
     /// pertencer a este utilizador e fica ativo: um token identifica uma instalação e só tem um dono.
     /// </summary>
     Task RegistarAsync(Guid utilizadorId, string token, CancellationToken ct);
-    /// <summary>Desativa o token, se pertencer ao utilizador; não faz nada caso contrário.</summary>
+    /// <summary>
+    /// Marca o token como inativo, se pertencer ao utilizador; não faz nada caso contrário. Não grava: quem chama confirma
+    /// com <see cref="IUnidadeDeTrabalho"/> (no logout, junto com a revogação do token; RC26-C2).
+    /// </summary>
     Task DesativarAsync(Guid utilizadorId, string token, CancellationToken ct);
     /// <summary>Desativa um token que o Firebase indicou como inválido, seja de quem for.</summary>
     Task DesativarTokenInvalidoAsync(string token, CancellationToken ct);

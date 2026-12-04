@@ -13,7 +13,7 @@ namespace CampusCarpool.Api.Hubs;
 /// acesso. Com o JWT ali, quem lesse os logs podia usá-lo durante 60 min em toda a API. O bilhete só serve uma vez,
 /// só no hub e só durante 30 s. Cada bilhete guarda o JWT do pedido que o emitiu: ao ligar, o <c>Program.cs</c>
 /// troca o bilhete pelo JWT, que o JwtBearer valida como sempre (assinatura, validade, revogação e <c>jti</c> para o
-/// fim de sessão fechar a ligação, BE-18).
+/// fim de sessão fechar a ligação, I112).
 /// Registado como Singleton e só em memória, como a <see cref="LigacoesPorSessao"/>: as ligações também só existem
 /// neste processo. O relógio é injetado para os testes da validade não terem de esperar.
 /// </remarks>

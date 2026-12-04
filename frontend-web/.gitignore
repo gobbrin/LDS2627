@@ -42,3 +42,8 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Testes de sistema (I087): resultados das execuções e compilação do anfitrião de teste
+/e2e/resultados/
+/e2e/anfitriao/bin/
+/e2e/anfitriao/obj/

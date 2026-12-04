@@ -60,7 +60,7 @@ public sealed class RepositorioMensagens(CampusCarpoolDbContext context) : IRepo
 
     /// <inheritdoc />
     /// <remarks>
-    /// BE-13: a BD devolve só as mensagens que não têm outra mais recente na mesma conversa (uma por conversa, em vez
+    /// A BD devolve só as mensagens que não têm outra mais recente na mesma conversa (uma por conversa, em vez
     /// de todas as mensagens do utilizador). Duas mensagens no mesmo instante passariam as duas; o agrupamento em
     /// memória, sobre poucas linhas, fica com a primeira.
     /// </remarks>

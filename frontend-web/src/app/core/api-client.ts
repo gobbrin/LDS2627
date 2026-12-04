@@ -8,6 +8,7 @@ export interface OpcoesPedido {
   erroNaPagina?: boolean;
 }
 
+// Centraliza os pedidos à API a partir de caminhos relativos e indica se a própria página trata os erros.
 @Injectable({ providedIn: 'root' })
 export class ApiClient {
   private readonly http = inject(HttpClient);
@@ -24,6 +25,7 @@ export class ApiClient {
   delete<T>(caminho: string, opcoes?: OpcoesPedido) {
     return this.http.delete<T>(this.url(caminho), { context: this.contexto(opcoes) });
   }
+  // Devolve o contexto HTTP do pedido. Por omissão, o erro é tratado fora da página.
   private contexto(opcoes?: OpcoesPedido): HttpContext {
     return new HttpContext().set(ERRO_NA_PAGINA, opcoes?.erroNaPagina ?? false);
   }

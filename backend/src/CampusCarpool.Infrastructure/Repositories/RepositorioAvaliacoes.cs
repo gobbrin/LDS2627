@@ -17,6 +17,18 @@ public sealed class RepositorioAvaliacoes(CampusCarpoolDbContext db) : IReposito
     public Task<bool> ParticipacaoAceiteAsync(Guid viagemId, Guid passageiroId, CancellationToken ct) =>
         db.Participacoes.AnyAsync(p => p.ViagemId == viagemId && p.PassageiroId == passageiroId && p.Estado == EstadoParticipacao.Aceite, ct);
     /// <inheritdoc />
+    /// <remarks>A mesma regra de elegibilidade do <c>CriarAsync</c>: condutor, ou passageiro com participação aceite.</remarks>
+    public Task<Guid?> ObterViagemConcluidaEmComumAsync(Guid utilizadorA, Guid utilizadorB, CancellationToken ct) =>
+        db.Viagens.AsNoTracking()
+            .Where(v => v.Estado == EstadoViagem.Concluida)
+            .Where(v => v.CondutorId == utilizadorA || db.Participacoes.Any(
+                p => p.ViagemId == v.Id && p.PassageiroId == utilizadorA && p.Estado == EstadoParticipacao.Aceite))
+            .Where(v => v.CondutorId == utilizadorB || db.Participacoes.Any(
+                p => p.ViagemId == v.Id && p.PassageiroId == utilizadorB && p.Estado == EstadoParticipacao.Aceite))
+            .OrderByDescending(v => v.PartidaEm).ThenBy(v => v.Id)
+            .Select(v => (Guid?)v.Id)
+            .FirstOrDefaultAsync(ct);
+    /// <inheritdoc />
     public Task<Avaliacao?> ObterPorParAsync(Guid avaliadorId, Guid avaliadoId, CancellationToken ct) =>
         db.Avaliacoes.FirstOrDefaultAsync(a => a.AvaliadorId == avaliadorId && a.AvaliadoId == avaliadoId, ct);
     /// <inheritdoc />

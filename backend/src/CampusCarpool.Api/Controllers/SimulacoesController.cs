@@ -22,7 +22,7 @@ public sealed class SimulacoesController(ISimulacaoDePedidoService simulacoes) :
     public sealed record SimularNovoPedido(string? Recolha, string? Destino);
 
     /// <summary>Simula a aceitação do pedido indicado.</summary>
-    /// <remarks>Ver <see cref="ISimulacaoDePedidoService.SimularAsync"/>. A resposta traz <c>rotaSimulada</c> para o mapa (BE-35).</remarks>
+    /// <remarks>Ver <see cref="ISimulacaoDePedidoService.SimularAsync"/>. A resposta traz <c>rotaSimulada</c> para o mapa (I112).</remarks>
     /// <returns>
     /// 200 simulação; 400 pedido sem pontos, ou recolha igual ao destino; 401; 403 não é o condutor; 404 viagem ou
     /// pedido inexistente; 409 viagem não ativa ou pedido não pendente; 422 local não encontrado;

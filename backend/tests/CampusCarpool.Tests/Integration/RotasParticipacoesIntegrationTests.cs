@@ -317,7 +317,7 @@ public sealed class RotasParticipacoesIntegrationTests
             Destino = null
         });
 
-        // Pedidos sem pontos só existem como dados antigos (anteriores ao CHECK de BE-33).
+        // Pedidos sem pontos só existem como dados antigos (anteriores ao CHECK da I112).
         await f.Db.GravarDadosAntigosAsync();
 
         var handler = new MapasFalsos();
@@ -498,7 +498,7 @@ public sealed class RotasParticipacoesIntegrationTests
         Assert.Equal(5, segmentos.Count);
 
         // Para cada passageiro, a recolha deve vir antes do destino. A resposta já não traz a participação (I112,
-        // BE-06): identifica-se cada ponto pelo local.
+        // I112): identifica-se cada ponto pelo local.
         foreach (var (recolha, destino) in new[] { ("Maia", "Trofa"), ("Famalicão", "Vila Nova de Famalicão") })
         {
             var indiceRecolha = pontos.ToList().FindIndex(p => p.Local == recolha && p.Tipo == "Recolha");

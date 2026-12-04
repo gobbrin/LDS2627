@@ -11,6 +11,7 @@ import pt.ipca.g15.campuscarpool.domain.ValidacaoFormularios
 import pt.ipca.g15.campuscarpool.domain.model.LigacaoApp
 import pt.ipca.g15.campuscarpool.domain.model.Resultado
 
+/** Estado do ecrã de registo: erros por campo, erro da API e mensagem de conclusão. */
 data class EstadoRegisto(
     val ocupado: Boolean = false,
     val erros: Map<String, String> = emptyMap(),
@@ -19,13 +20,13 @@ data class EstadoRegisto(
     val emailJaRegistado: Boolean = false,
     /** Mensagem do 202: o registo terminou e falta confirmar. */
     val concluido: String? = null,
-    /** Mensagem do 503 da API: a conta existe, mas o email não saiu (UC-F001-01, E5). */
-    val emailNaoEnviado: String? = null,
     val email: String = ""
 )
 
+/** Fases da confirmação da conta. */
 enum class FaseConfirmacao { INICIAL, A_VERIFICAR, CONFIRMADA, FALHOU }
 
+/** Estado do ecrã de confirmação da conta (RF-F001-07). */
 data class EstadoConfirmacao(
     val fase: FaseConfirmacao = FaseConfirmacao.INICIAL,
     val erro: String? = null,
@@ -34,6 +35,7 @@ data class EstadoConfirmacao(
     val repetivel: Boolean = false
 )
 
+/** Estado do ecrã de reenvio da ligação de confirmação (RF-F001-21). */
 data class EstadoReenvio(
     val ocupado: Boolean = false,
     val erroEmail: String? = null,
@@ -41,6 +43,7 @@ data class EstadoReenvio(
     val concluido: String? = null
 )
 
+/** Registo, confirmação e reenvio da ligação (F001), com um estado para cada ecrã. */
 class RegistoViewModel(private val autenticacao: AutenticacaoRepository) : ViewModel() {
     private val atual = MutableStateFlow(EstadoRegisto())
     val estado = atual.asStateFlow()
@@ -50,6 +53,7 @@ class RegistoViewModel(private val autenticacao: AutenticacaoRepository) : ViewM
     val reenvio = reenvioAtual.asStateFlow()
     private var ultimoToken: String? = null
 
+    /** Valida o formulário e regista a conta (RF-F001-02); o 409 oferece a entrada. */
     fun registar(nome: String, email: String, password: String, confirmacaoPassword: String) {
         if (atual.value.ocupado) return
         val erros = ValidacaoFormularios.registo(nome, email, password, confirmacaoPassword)
@@ -65,10 +69,6 @@ class RegistoViewModel(private val autenticacao: AutenticacaoRepository) : ViewM
                     r.status == 409 -> EstadoRegisto(
                         erro = r.mensagem,
                         emailJaRegistado = true,
-                        email = email.trim()
-                    )
-                    r.status == 503 && r.daApi -> EstadoRegisto(
-                        emailNaoEnviado = r.mensagem,
                         email = email.trim()
                     )
                     else -> EstadoRegisto(erro = r.mensagem)
@@ -88,6 +88,10 @@ class RegistoViewModel(private val autenticacao: AutenticacaoRepository) : ViewM
         }
     }
 
+    /**
+     * Confirma a conta com o token (RF-F001-07); ignora repetições enquanto verifica ou depois de
+     * confirmada. Falhas sem rede, 429 ou 5xx podem repetir-se com a mesma ligação.
+     */
     fun confirmar(token: String) {
         val fase = confirmacaoAtual.value.fase
         if (fase == FaseConfirmacao.A_VERIFICAR || fase == FaseConfirmacao.CONFIRMADA) return
@@ -105,10 +109,12 @@ class RegistoViewModel(private val autenticacao: AutenticacaoRepository) : ViewM
         }
     }
 
+    /** Repete a confirmação com o último token usado. */
     fun repetirConfirmacao() {
         ultimoToken?.let(::confirmar)
     }
 
+    /** Valida o email e pede uma nova ligação de confirmação (RF-F001-21). */
     fun reenviar(email: String) {
         if (reenvioAtual.value.ocupado) return
         val erro = ValidacaoFormularios.email(email)

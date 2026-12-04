@@ -10,7 +10,7 @@ namespace CampusCarpool.Infrastructure.Repositories;
 /// <remarks>
 /// Consultas só de leitura e sem seguimento. Cada lista é paginada na base de dados (D-4): conta o total e lê só a
 /// página pedida, com o <c>Id</c> a desempatar a ordem para nenhum elemento se repetir ou perder entre páginas.
-/// Devolvem entidades; as respostas montam-se no <c>HistoricoService</c> (BE-07).
+/// Devolvem entidades; as respostas montam-se no <c>HistoricoService</c> (I112).
 /// </remarks>
 public sealed class RepositorioHistorico(CampusCarpoolDbContext db) : IRepositorioHistorico
 {

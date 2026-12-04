@@ -5,10 +5,11 @@ import { finalize } from 'rxjs';
 import { ErroApi } from '../../core/erro-api';
 import { NotificacaoUiService } from '../../core/notificacao-ui.service';
 import { DadosViagem, ViagemCriada } from '../../shared/models/viagem';
-import { formatarRota } from './partida';
+import { formatarRota } from '../../shared/datas';
 import { ViagemApiService } from './viagem-api.service';
 import { ViagemFormComponent } from './viagem-form.component';
 
+// Recebe os dados do formulário e submete uma nova viagem em nome do utilizador autenticado (RF-F002-01 e RF-F002-05).
 @Component({
   selector: 'app-criar-viagem-page',
   imports: [ViagemFormComponent],
@@ -53,6 +54,7 @@ export class CriarViagemPage {
       });
   }
 
+  // Devolve a confirmação de criação, acrescentando distância e duração quando a resposta traz informação de rota (RF-F008-08).
   private mensagemDeSucesso(viagem: ViagemCriada) {
     const rota = formatarRota(viagem.distanciaKm, viagem.duracaoMinutos);
     return rota ? `Viagem criada. Rota: ${rota}.` : 'Viagem criada.';

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Diagnostics;
 namespace CampusCarpool.Api.Middleware;
 
 /// <summary>
-/// Dá corpo <c>{ erro }</c> às respostas de erro que o ASP.NET Core devolve sem corpo (BE-08, I112).
+/// Dá corpo <c>{ erro }</c> às respostas de erro que o ASP.NET Core devolve sem corpo (I112).
 /// </summary>
 /// <remarks>
 /// São as que não passam por um controller nem pelo <c>GlobalExceptionHandler</c>: rota desconhecida com sessão (404),
@@ -44,6 +44,8 @@ public static class RespostasSemCorpo
                 return "Endereço não encontrado.";
             case StatusCodes.Status405MethodNotAllowed:
                 return "Método não permitido neste endereço.";
+            case StatusCodes.Status413PayloadTooLarge:
+                return "O pedido é demasiado grande.";
             case StatusCodes.Status415UnsupportedMediaType:
                 return "O corpo do pedido tem de ser JSON (Content-Type: application/json).";
             default:

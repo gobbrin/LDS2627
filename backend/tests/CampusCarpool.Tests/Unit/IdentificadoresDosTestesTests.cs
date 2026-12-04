@@ -5,7 +5,7 @@ using Xunit;
 namespace CampusCarpool.Tests.Unit;
 
 /// <summary>
-/// Rastreabilidade dos testes (R-Q04, BE-40): cada identificador <c>I&lt;issue&gt;_&lt;número&gt;</c> no início do nome de
+/// Rastreabilidade dos testes (I112): cada identificador <c>I&lt;issue&gt;_&lt;número&gt;</c> no início do nome de
 /// um teste aparece uma só vez, para «I112_05 falhou» apontar para um único teste.
 /// </summary>
 public sealed partial class IdentificadoresDosTestesTests

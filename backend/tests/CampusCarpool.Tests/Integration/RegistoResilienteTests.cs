@@ -55,6 +55,20 @@ public sealed class RegistoResilienteTests : IDisposable
         }
     }
 
+    /// <summary>Deixa passar a primeira gravação do contexto e recusa a segunda, como uma BD que cai a meio (RC21-C1).</summary>
+    private sealed class FalhaNaSegundaGravacao : SaveChangesInterceptor
+    {
+        private int _gravacoes;
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            _gravacoes++;
+            if (_gravacoes == 2) throw new DbUpdateException("BD em baixo na segunda gravação.");
+            return ValueTask.FromResult(result);
+        }
+    }
+
     private sealed class EmailComFalha(Exception falha) : IServicoEmail
     {
         public Task EnviarConfirmacaoAsync(string destino, string token, CancellationToken ct) => throw falha;
@@ -168,7 +182,7 @@ public sealed class RegistoResilienteTests : IDisposable
 
     [Theory]
     [MemberData(nameof(FalhasDoEmail))]
-    /// <summary>I112 (BE-12): o email segue em segundo plano, por isso uma falha do envio já não muda a resposta (era 503).</summary>
+    /// <summary>I112: o email segue em segundo plano, por isso uma falha do envio já não muda a resposta (era 503).</summary>
     public async Task I110_126_FalhaNoEnvioDoEmail_ORegistoResponde202EAContaFica(string caso)
     {
         Exception falha = caso switch
@@ -188,7 +202,7 @@ public sealed class RegistoResilienteTests : IDisposable
     }
 
     /// <summary>
-    /// I112 (BE-12): com o envio em segundo plano, o reenvio invalida logo as ligações anteriores. Se o envio falhar,
+    /// I112: com o envio em segundo plano, o reenvio invalida logo as ligações anteriores. Se o envio falhar,
     /// o utilizador pede outra ligação um minuto depois e essa serve (era: a anterior continuava a servir).
     /// </summary>
     [Fact]
@@ -222,6 +236,47 @@ public sealed class RegistoResilienteTests : IDisposable
         Assert.IsType<AcceptedResult>(await controller.ReenviarConfirmacaoEmail(new(Endereco), CancellationToken.None));
 
         Assert.IsType<NoContentResult>(await controller.ConfirmarConta(new(email.UltimoToken!), CancellationToken.None));
+    }
+
+    /// <summary>
+    /// RC21-C1 (RF-F001-07): o reenvio faz expirar as ligações anteriores e cria a nova numa só gravação. Antes gravava
+    /// duas vezes e, se a segunda falhasse, ficavam duas ligações válidas.
+    /// </summary>
+    [Fact]
+    public async Task I112_129_Reenvio_GravaNumaSoVez_NuncaFicamDuasLigacoesValidas()
+    {
+        await using (var registo = Contexto())
+        {
+            await Controller(registo, new EmailSemFalha()).Registar(new("Aluno", Endereco, "abcdefg1"), CancellationToken.None);
+
+            foreach (var confirmacao in await registo.ConfirmacoesConta.ToListAsync())
+                confirmacao.ExpiraEm -= TimeSpan.FromMinutes(2); // Passa o limite de um reenvio por minuto.
+            await registo.SaveChangesAsync();
+        }
+
+        var construtor = new DbContextOptionsBuilder<CampusCarpoolDbContext>(_opcoes);
+        construtor.AddInterceptors(new FalhaNaSegundaGravacao());
+        await using var db = new CampusCarpoolDbContext(construtor.Options);
+
+        var resposta = await Controller(db, new EmailSemFalha()).ReenviarConfirmacaoEmail(new(Endereco), CancellationToken.None);
+
+        Assert.IsType<AcceptedResult>(resposta);
+        await using var leitura = Contexto();
+        var agora = DateTime.UtcNow;
+        Assert.Equal(1, await leitura.ConfirmacoesConta.CountAsync(c => c.ConsumidoEm == null && c.ExpiraEm > agora));
+    }
+
+    /// <summary>RC21-14: o registo mede o nome já aparado, como a alteração do perfil; o nome fica gravado sem espaços.</summary>
+    [Fact]
+    public async Task I112_130_RegistoComEspacosNasPontas_MedeONomeAparado()
+    {
+        var nome = "  " + new string('a', 99) + "  ";
+        await using var db = Contexto();
+
+        var resposta = await Controller(db, new EmailSemFalha()).Registar(new(nome, Endereco, "abcdefg1"), CancellationToken.None);
+
+        Assert.IsType<AcceptedResult>(resposta);
+        Assert.Equal(new string('a', 99), (await db.Utilizadores.SingleAsync(u => u.Email == Endereco)).Nome);
     }
 
     [Fact]

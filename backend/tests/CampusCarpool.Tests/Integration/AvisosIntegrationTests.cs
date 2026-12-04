@@ -69,7 +69,7 @@ public sealed class AvisosIntegrationTests
             Guid passageiroId,
             EstadoParticipacao estado)
         {
-            // Modelo v07 (BE-33): um pedido tem pelo menos um ponto; o destino da viagem não acrescenta paragem.
+            // Modelo v07 (I112): um pedido tem pelo menos um ponto; o destino da viagem não acrescenta paragem.
             var viagem = await Db.Viagens.FindAsync(viagemId);
             var participacao = new Participacao
             {
@@ -268,6 +268,35 @@ public sealed class AvisosIntegrationTests
 
         var resposta = Assert.IsType<OkObjectResult>(resultado);
         Assert.Single((System.Collections.IEnumerable)resposta.Value!);
+    }
+
+    /// <summary>
+    /// RC25-16 (UC-F005-05 passo 2, AD-003 §8, RF-F009-06): o condutor e o passageiro aceite leem os mesmos avisos, o
+    /// mais recente primeiro, com o texto, a viagem e o condutor.
+    /// </summary>
+    [Fact]
+    public async Task I112_149_CondutorEPassageiroAceite_LeemOsAvisosDoMaisRecenteParaOMaisAntigo()
+    {
+        using var f = new Fixture();
+        var condutor = await f.CriarUtilizador();
+        var passageiro = await f.CriarUtilizador();
+        var viagem = await f.CriarViagem(condutor.Id);
+        await f.CriarParticipacao(viagem.Id, passageiro.Id, EstadoParticipacao.Aceite);
+        // Datas fixas e gravadas pela ordem contrária à esperada, para a ordem vir da data e não da inserção.
+        var agora = DateTime.UtcNow;
+        f.Db.Avisos.Add(new Aviso { ViagemId = viagem.Id, Conteudo = "Mais recente", CriadoEm = agora.AddMinutes(-1) });
+        f.Db.Avisos.Add(new Aviso { ViagemId = viagem.Id, Conteudo = "Mais antigo", CriadoEm = agora.AddMinutes(-10) });
+        await f.Db.SaveChangesAsync();
+
+        foreach (var leitor in new[] { condutor.Id, passageiro.Id })
+        {
+            var resposta = Assert.IsType<OkObjectResult>(await CriarAvisosController(f.Db, leitor).Listar(viagem.Id, default));
+            var avisos = Assert.IsAssignableFrom<IEnumerable<CampusCarpool.Application.Comunicacao.AvisoDaViagem>>(resposta.Value).ToList();
+
+            Assert.Equal(["Mais recente", "Mais antigo"], avisos.Select(a => a.Conteudo));
+            Assert.All(avisos, a => Assert.Equal(viagem.Id, a.ViagemId));
+            Assert.All(avisos, a => Assert.Equal(condutor.Id, a.CondutorId));
+        }
     }
 
     [Fact]

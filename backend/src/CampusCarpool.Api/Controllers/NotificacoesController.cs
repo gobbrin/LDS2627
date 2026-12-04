@@ -13,7 +13,7 @@ public sealed class NotificacoesController(INotificacaoService notificacaoServic
     /// <summary>Lista notificações paginadas da mais recente para a mais antiga.</summary>
     /// <returns>200 <see cref="PaginaNotificacoes"/>; 400 paginação inválida.</returns>
     [HttpGet]
-    /// <remarks>O tamanho chama-se <c>tamanhoPagina</c> por ser anterior à convenção <c>tamanho</c> (BE-34); mantém-se.</remarks>
+    /// <remarks>O tamanho chama-se <c>tamanhoPagina</c> por ser anterior à convenção <c>tamanho</c> (I112); mantém-se.</remarks>
     public async Task<IActionResult> Listar(
         [FromQuery] int pagina = 1,
         [FromQuery] int tamanhoPagina = Paginacao.TamanhoPorOmissao,
@@ -21,7 +21,7 @@ public sealed class NotificacoesController(INotificacaoService notificacaoServic
     {
         if (User.IdUtilizador() is not Guid utilizadorId) return Unauthorized();
 
-        // A paginação valida-se só aqui (BE-41).
+        // A paginação valida-se só aqui (I112).
         if (Paginacao.Validar(pagina, tamanhoPagina) is { } paginacaoInvalida)
             return this.RespostaDeErro(paginacaoInvalida);
 

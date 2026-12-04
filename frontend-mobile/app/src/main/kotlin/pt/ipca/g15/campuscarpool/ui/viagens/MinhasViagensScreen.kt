@@ -1,7 +1,5 @@
 package pt.ipca.g15.campuscarpool.ui.viagens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,16 +10,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import pt.ipca.g15.campuscarpool.R
 import pt.ipca.g15.campuscarpool.domain.DataHoraFormatter
 import pt.ipca.g15.campuscarpool.domain.model.EstadosViagem
 import pt.ipca.g15.campuscarpool.domain.model.ViagemDoCondutor
+import pt.ipca.g15.campuscarpool.ui.CartaoCampus
 import pt.ipca.g15.campuscarpool.ui.EcraDeslocavel
+import pt.ipca.g15.campuscarpool.ui.EtiquetaCampus
 import pt.ipca.g15.campuscarpool.ui.MensagemErro
 import pt.ipca.g15.campuscarpool.ui.Titulo
 
+/** Lista das viagens ativas do condutor (RF-F002-15), com acesso à criação e à gestão. */
 @Composable fun MinhasViagensScreen(
     estado: EstadoMinhasViagens,
     repetir: () -> Unit,
@@ -51,14 +52,19 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
     }
 }
 
+// Mostra uma viagem ativa com partida e lugares disponíveis. A
+// ação de gestão recebe o identificador da viagem (RF-F002-15).
 @Composable private fun CartaoViagem(viagem: ViagemDoCondutor, gerir: (String) -> Unit) {
     val descricao = stringResource(R.string.gerir_viagem_de, viagem.origem, viagem.destino)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            stringResource(R.string.percurso_valor, viagem.origem, viagem.destino),
-            style = MaterialTheme.typography.titleMedium
+    CartaoCampus {
+        // O percurso é o cabeçalho de cada cartão: o TalkBack salta de viagem em viagem.
+        TextoPercurso(
+            viagem.origem,
+            viagem.destino,
+            Modifier.semantics { heading() },
+            MaterialTheme.typography.titleMedium
         )
-        Text(rotuloEstado(EstadosViagem.ATIVA))
+        EtiquetaCampus(rotuloEstado(EstadosViagem.ATIVA))
         Text(DataHoraFormatter.formatar(viagem.partidaEm))
         Text(
             stringResource(
@@ -76,6 +82,7 @@ import pt.ipca.g15.campuscarpool.ui.Titulo
     }
 }
 
+/** Texto em português do estado da viagem devolvido pela API. */
 @Composable internal fun rotuloEstado(estado: String): String = when (estado) {
     EstadosViagem.ATIVA -> stringResource(R.string.estado_ativa)
     EstadosViagem.INDISPONIBILIZADA -> stringResource(R.string.estado_indisponibilizada)

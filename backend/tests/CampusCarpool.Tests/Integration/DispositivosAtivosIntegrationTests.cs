@@ -58,6 +58,8 @@ public sealed class DispositivosAtivosIntegrationTests
             utilizador.Id,
             "token-dispositivo-teste",
             CancellationToken.None);
+        // RC26-C2: o repositório só marca; grava quem chama (o serviço ou o logout).
+        await db.SaveChangesAsync();
 
         var depois = await repositorio.ListarAtivosAsync(
             utilizador.Id,
@@ -68,6 +70,31 @@ public sealed class DispositivosAtivosIntegrationTests
         var dispositivo = await db.Dispositivos.SingleAsync();
 
         Assert.False(dispositivo.Ativo);
+    }
+
+    /// <summary>
+    /// RC26-C2: desativar o dispositivo não grava sozinho. No logout, a desativação e a revogação do token vão na mesma
+    /// gravação; se ela falhar, nenhuma das duas fica (antes, o dispositivo ficava desativado e o token por revogar).
+    /// </summary>
+    [Fact]
+    public async Task I112_153_DesativarDispositivo_SoFicaGravadoComAGravacaoDeQuemChama()
+    {
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<CampusCarpoolDbContext>().UseBaseDeTeste(connection).Options;
+        await using var db = new CampusCarpoolDbContext(options);
+        await db.Database.CriarEsquemaDeTesteAsync();
+        var utilizador = new Utilizador { Nome = "Passageiro", Email = $"{Guid.NewGuid():N}@estg.ipp.pt", EmailConfirmado = true };
+        db.Utilizadores.Add(utilizador);
+        await db.SaveChangesAsync();
+        var repositorio = new RepositorioDispositivo(db);
+        await repositorio.RegistarAsync(utilizador.Id, "token-logout", CancellationToken.None);
+
+        await repositorio.DesativarAsync(utilizador.Id, "token-logout", CancellationToken.None);
+        // A gravação de quem chama falha (simulado: as alterações são descartadas, como faz o logout).
+        db.ChangeTracker.Clear();
+
+        Assert.Single(await repositorio.ListarAtivosAsync(utilizador.Id, CancellationToken.None));
     }
 
     [Fact]
@@ -125,7 +152,7 @@ public sealed class DispositivosAtivosIntegrationTests
     }
 
     /// <summary>
-    /// R5 (teste em falta da R4): um token que o FCM recusa (UNREGISTERED) fica inativo no repositório real, pela conta que for;
+    /// Um token que o FCM recusa (UNREGISTERED) fica inativo no repositório real, pela conta que for;
     /// os outros dispositivos do mesmo utilizador continuam ativos, e um token desconhecido não dá erro.
     /// </summary>
     [Fact]

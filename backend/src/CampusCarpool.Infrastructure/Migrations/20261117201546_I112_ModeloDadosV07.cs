@@ -5,7 +5,7 @@
 namespace CampusCarpool.Infrastructure.Migrations
 {
     /// <summary>
-    /// Modelo de dados v07 (BE-33, DEF-BE-052): as restrições <c>CHECK</c>, os tamanhos e os índices que faltavam.
+    /// Modelo de dados v07 (DEF-BE-052): as restrições <c>CHECK</c>, os tamanhos e os índices que faltavam.
     /// </summary>
     /// <remarks>
     /// <para>9 restrições novas: nome e aviso sem texto vazio, URL http/https, coordenadas e medidas da viagem, um ponto

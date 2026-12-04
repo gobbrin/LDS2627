@@ -42,8 +42,9 @@ internal sealed class AlteracaoDeViagem(IServicoMapasRotas mapas, IRotaService r
         if (viagem.CondutorId != utilizadorId)
             return ErrosDaViagem.Proibido;
 
+        // A mensagem diz a causa: a viagem já partiu ou já não está ativa (RNF-USA-02).
         if (!viagem.PorPartir(agora))
-            return new Erro(TipoErro.Conflito, "Viagem não editável.");
+            return new Erro(TipoErro.Conflito, "A viagem já partiu ou já não está ativa: não pode ser alterada.");
 
         return null;
     }
@@ -106,7 +107,7 @@ internal sealed class AlteracaoDeViagem(IServicoMapasRotas mapas, IRotaService r
         return await ChamadaMapas.ExecutarAsync<NovaRota>(
             async limite =>
             {
-                // Só o local que muda é geocodificado de novo; o mesmo texto noutra capitalização não muda (BE-38 c).
+                // Só o local que muda é geocodificado de novo; o mesmo texto noutra capitalização não muda (I112).
                 var pontoOrigem = RegraMesmoLocal.MesmoTexto(novaOrigem, viagem.Origem)
                     ? new Coordenadas(viagem.OrigemLatitude, viagem.OrigemLongitude)
                     : await mapas.GeocodificarAsync(novaOrigem, limite);

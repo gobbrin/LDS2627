@@ -51,6 +51,20 @@ public sealed class RepositorioParticipacoes(CampusCarpoolDbContext context) : I
                 ct);
     }
 
+    // Devolve a participação pendente ou aceite do passageiro na viagem (só leitura), ou null.
+    // O índice único filtrado garante que há no máximo uma (I038).
+    /// <inheritdoc />
+    public async Task<Participacao?> ObterAtivaAsync(Guid viagemId, Guid passageiroId, CancellationToken ct)
+    {
+        return await context.Participacoes
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                p => p.ViagemId == viagemId
+                    && p.PassageiroId == passageiroId
+                    && (p.Estado == EstadoParticipacao.Pendente || p.Estado == EstadoParticipacao.Aceite),
+                ct);
+    }
+
     /// <inheritdoc />
     public async Task<bool> ExistePedidoAsync(Guid viagemId, Guid passageiroId, CancellationToken ct)
     {

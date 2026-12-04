@@ -13,7 +13,7 @@ namespace CampusCarpool.Infrastructure.Persistence;
 /// O esquema real das BD de produção vem das migrations (<c>Migrations/</c>), aplicadas à
 /// parte; os testes em SQLite usam <c>EnsureCreated</c>, que segue este modelo.
 /// Todas as datas são UTC: <see cref="ConfigureConventions"/> aplica o <see cref="ConversorDataUtc"/>.
-/// Os tamanhos, as restrições <c>CHECK</c> e os índices seguem o modelo de dados v07 (DC-36, BE-33, DEF-BE-052).
+/// Os tamanhos, as restrições <c>CHECK</c> e os índices seguem o modelo de dados v07 (DC-36, I112, DEF-BE-052).
 /// </remarks>
 public sealed class CampusCarpoolDbContext(DbContextOptions<CampusCarpoolDbContext> options) : DbContext(options)
 {
@@ -132,7 +132,7 @@ public sealed class CampusCarpoolDbContext(DbContextOptions<CampusCarpoolDbConte
         modelBuilder.Entity<Avaliacao>().HasOne<Utilizador>().WithMany().HasForeignKey(x => x.AvaliadoId).OnDelete(DeleteBehavior.NoAction);
         modelBuilder.Entity<Mensagem>().HasOne<Utilizador>().WithMany().HasForeignKey(x => x.RemetenteId).OnDelete(DeleteBehavior.NoAction);
         modelBuilder.Entity<Mensagem>().HasOne<Utilizador>().WithMany().HasForeignKey(x => x.DestinatarioId).OnDelete(DeleteBehavior.NoAction);
-        // Conversa paginada por cursor (BE-13, BE-33): filtra pelo par e ordena pela data de envio.
+        // Conversa paginada por cursor (I112): filtra pelo par e ordena pela data de envio.
         modelBuilder.Entity<Mensagem>()
             .HasIndex(x => new { x.RemetenteId, x.DestinatarioId, x.EnviadoEm })
             .HasDatabaseName("IX_Mensagens_RemetenteId_DestinatarioId_EnviadoEm");
@@ -145,6 +145,8 @@ public sealed class CampusCarpoolDbContext(DbContextOptions<CampusCarpoolDbConte
         // RF-F007-04 (I048): uma só avaliação por par, seja qual for a viagem.
         modelBuilder.Entity<Avaliacao>().HasIndex(x => new { x.AvaliadorId, x.AvaliadoId }).IsUnique();
         modelBuilder.Entity<Dispositivo>().HasIndex(x => x.Token).IsUnique();
+        // RF-F001-15 (P-27): dois pedidos simultâneos calculam a mesma ordem, e o índice recusa o segundo.
+        modelBuilder.Entity<LigacaoExterna>().HasIndex(x => new { x.UtilizadorId, x.Ordem }).IsUnique();
         modelBuilder.Entity<TokenRevogado>().HasIndex(x => x.Jti).IsUnique();
         modelBuilder.Entity<ConfirmacaoConta>().HasIndex(x => x.TokenHash).IsUnique();
         ConfigurarIndicesDasConsultas(modelBuilder);
@@ -152,7 +154,7 @@ public sealed class CampusCarpoolDbContext(DbContextOptions<CampusCarpoolDbConte
         ConfigurarRestricoes(modelBuilder, Database.IsSqlServer());
     }
 
-    // Modelo de dados v07, §9 (BE-33): índices das consultas mais frequentes. Cada um começa pelo filtro da consulta e
+    // Modelo de dados v07, §9 (I112): índices das consultas mais frequentes. Cada um começa pelo filtro da consulta e
     // acaba na ordenação, para o SQL Server não ter de ordenar em memória.
     private static void ConfigurarIndicesDasConsultas(ModelBuilder modelBuilder)
     {
@@ -163,9 +165,9 @@ public sealed class CampusCarpoolDbContext(DbContextOptions<CampusCarpoolDbConte
             .IncludeProperties(x => new { x.OrigemPesquisa, x.DestinoPesquisa, x.LugaresDisponiveis });
         // Pedidos pendentes e participações aceites de uma viagem (RF-F004-08, RF-F003-07).
         modelBuilder.Entity<Participacao>().HasIndex(x => new { x.ViagemId, x.Estado });
-        // Lista de conversas (RF-F005-09): mensagens recebidas pela data de envio.
+        // Lista de conversas (RF-F005-08): mensagens recebidas pela data de envio.
         modelBuilder.Entity<Mensagem>().HasIndex(x => new { x.DestinatarioId, x.EnviadoEm });
-        // Avisos de uma viagem por ordem de criação (RF-F005-03).
+        // Avisos de uma viagem por ordem de criação (RF-F005-06, RF-F009-06).
         modelBuilder.Entity<Aviso>().HasIndex(x => new { x.ViagemId, x.CriadoEm });
         // Notificações do utilizador, das mais recentes para as mais antigas (RF-F006-07).
         modelBuilder.Entity<Notificacao>()
@@ -198,7 +200,7 @@ public sealed class CampusCarpoolDbContext(DbContextOptions<CampusCarpoolDbConte
         modelBuilder.Entity<Notificacao>().Property(x => x.Conteudo).HasMaxLength(1000);
     }
 
-    // DC-36, BE-33: restrições do modelo de dados v07 que se aplicam às colunas existentes. Os estados e tipos são os
+    // DC-36, I112: restrições do modelo de dados v07 que se aplicam às colunas existentes. Os estados e tipos são os
     // nomes dos enums, sem acento. Só em SQL Server: ISJSON, que o SQLite não tem, e as comparações numéricas das
     // colunas decimais, que o SQLite guarda como texto (comparava "-8" com "-90" letra a letra). As outras correm
     // também nos testes em SQLite.
@@ -274,6 +276,7 @@ public sealed class CampusCarpoolDbContext(DbContextOptions<CampusCarpoolDbConte
             t.HasCheckConstraint("CK_Notificacoes_Tipo", $"[Tipo] IN ({Nomes<TipoNotificacao>()})"));
     }
 
+    // Devolve os nomes do enum entre aspas simples para a lista de valores permitidos nas restrições SQL.
     private static string Nomes<TEnum>() where TEnum : struct, Enum =>
         string.Join(", ", Enum.GetNames<TEnum>().Select(nome => $"'{nome}'"));
 }

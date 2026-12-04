@@ -12,7 +12,7 @@ val apiUrl = providers.gradleProperty(
     "campusApiUrl"
 ).orElse(providers.environmentVariable("CAMPUS_API_URL"))
     .orElse(
-        "https://campuscarpool-api-g15-ase2b6g6cbabf7d7.germanywestcentral-01.azurewebsites.net/api/v1/"
+        "http://localhost:5100/api/v1/"
     )
 val endpoint = URI(apiUrl.get())
 require(
@@ -57,6 +57,9 @@ android {
             JavaVersion.VERSION_17
     }
     lint {
+        // Depende do SDK instalado na máquina: com a plataforma 37 instalada, o lint pede
+        // targetSdk 37, e a CI só instala a 36. Subir o targetSdk obriga a testar a app na
+        // versão nova do Android; é uma decisão à parte, não um aviso de código (I094).
         disable += "OldTargetApi"
         abortOnError = true
         warningsAsErrors = true

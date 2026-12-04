@@ -20,7 +20,7 @@ public sealed class PesquisaController(IPesquisaService pesquisa) : ControllerBa
         [FromQuery] DateOnly? data, [FromQuery] TimeOnly? hora, [FromQuery] int pagina = 1,
         [FromQuery] int tamanho = Paginacao.TamanhoPorOmissao, CancellationToken ct = default)
     {
-        // A paginação valida-se aqui, no controller (BE-41); o serviço recebe valores já válidos.
+        // A paginação valida-se aqui, no controller (I112); o serviço recebe valores já válidos.
         if (Paginacao.Validar(pagina, tamanho) is { } paginacaoInvalida)
             return this.RespostaDeErro(paginacaoInvalida);
 

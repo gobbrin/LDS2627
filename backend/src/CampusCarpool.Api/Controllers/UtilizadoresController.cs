@@ -33,7 +33,7 @@ public sealed class UtilizadoresController(IPerfilService perfis) : ControllerBa
     }
 
     /// <summary>Associa uma ligação a um perfil externo ao próprio perfil (RF-F001-15, RF-F001-16, P-27, DEF-BE-005).</summary>
-    /// <returns>201 ligação criada; 400 URL que não seja absoluto http ou https, texto longo ou mais de 5 ligações; 401.</returns>
+    /// <returns>201 ligação criada; 400 URL que não seja absoluto http ou https, texto longo ou já 5 ligações; 401; 409 outro pedido simultâneo gravou primeiro.</returns>
     [HttpPost("me/ligacoes")]
     public async Task<IActionResult> AdicionarLigacao([FromBody] NovaLigacao input, CancellationToken ct)
     {

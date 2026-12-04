@@ -100,7 +100,7 @@ public sealed class RepositorioParticipacoesCoberturaTests
 
         public async Task<Participacao> AdicionarAsync(Guid viagemId, Guid passageiroId, EstadoParticipacao estado)
         {
-            // Modelo v07 (BE-33): um pedido tem pelo menos um ponto; o destino da viagem não acrescenta paragem.
+            // Modelo v07 (I112): um pedido tem pelo menos um ponto; o destino da viagem não acrescenta paragem.
             var viagem = await Db.Viagens.FindAsync(viagemId);
             var participacao = new Participacao
             {

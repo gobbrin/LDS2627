@@ -106,7 +106,7 @@ public sealed class Viagem
 
     /// <summary>
     /// Há pelo menos um lugar livre. É a única regra de capacidade: usada no pedido, na simulação, na aceitação e na
-    /// pesquisa (BE-16).
+    /// pesquisa (I112).
     /// </summary>
     public bool TemLugarLivre => LugaresDisponiveis > 0;
 
@@ -195,7 +195,7 @@ public sealed class Viagem
 
     /// <summary>
     /// Hora a que a conclusão automática se aplica: partida mais a duração estimada (P-04, RF-F002-12). Sem duração,
-    /// é a própria hora de partida. Estático para o trabalhador de conclusão o usar sem carregar a viagem (BE-31).
+    /// é a própria hora de partida. Estático para o trabalhador de conclusão o usar sem carregar a viagem (I112).
     /// </summary>
     /// <param name="partidaEm">Hora de partida (UTC).</param>
     /// <param name="duracaoMinutos">Duração estimada, ou <c>null</c>.</param>
@@ -204,7 +204,7 @@ public sealed class Viagem
 
     /// <summary>
     /// Conclui a viagem e cancela os pedidos ainda pendentes (RF-F002-12, RF-F004-19). As participações aceites
-    /// mantêm-se, para o histórico e a avaliação (P-16). Usado pelo condutor e pela conclusão automática (BE-31).
+    /// mantêm-se, para o histórico e a avaliação (P-16). Usado pelo condutor e pela conclusão automática (I112).
     /// </summary>
     /// <param name="agora">Momento de referência (UTC).</param>
     /// <param name="pendentes">Pedidos pendentes desta viagem, carregados para alterar.</param>
@@ -270,6 +270,7 @@ public sealed class Viagem
             throw new RegraDeNegocioException("O número de lugares tem de estar entre 1 e 8.");
     }
 
+    // Copia os nomes e as coordenadas da origem e do destino já resolvidos para a viagem.
     private void DefinirLocais(LocaisViagem locais)
     {
         Origem = locais.Origem;

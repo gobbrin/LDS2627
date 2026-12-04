@@ -3,7 +3,7 @@ using CampusCarpool.Domain.Entities;
 namespace CampusCarpool.Application.Rotas;
 
 /// <summary>
-/// Converte o modelo interno da rota (<see cref="ResultadoRotaComPontos"/>) nas respostas da API (BE-06, BE-41).
+/// Converte o modelo interno da rota (<see cref="ResultadoRotaComPontos"/>) nas respostas da API (I112).
 /// </summary>
 /// <remarks>
 /// Usado pela consulta da rota (<c>ConsultaRotasService</c>), pela simulação da alteração da viagem
@@ -12,7 +12,7 @@ namespace CampusCarpool.Application.Rotas;
 /// </remarks>
 public static class RespostasDaRota
 {
-    /// <summary>Converte os pontos do modelo interno nos pontos da resposta, com a ordem e sem a participação (BE-06).</summary>
+    /// <summary>Converte os pontos do modelo interno nos pontos da resposta, com a ordem e sem a participação (I112).</summary>
     /// <param name="rota">Rota calculada ou guardada.</param>
     /// <returns>Um <see cref="PontoDaRota"/> por ponto, pela ordem da rota (a origem tem a ordem 0).</returns>
     public static List<PontoDaRota> Pontos(ResultadoRotaComPontos rota)

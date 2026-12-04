@@ -11,7 +11,7 @@
     <WarningsNotAsErrors>$(WarningsNotAsErrors);CA1506</WarningsNotAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Limites das métricas: complexidade CA1502 (BE-19, R-B05), 15 por método; acoplamento CA1506 (AE-03), 60 tipos. -->
+    <!-- Limites das métricas: complexidade CA1502 (I112), 15 por método; acoplamento CA1506 (AE-03), 60 tipos. -->
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" />
   </ItemGroup>
 </Project>

@@ -27,7 +27,7 @@ public interface IPerfilService
         CancellationToken ct);
 
     /// <summary>Associa uma ligação a um perfil externo ao próprio perfil (RF-F001-15, RF-F001-16, P-27, DEF-BE-005).</summary>
-    /// <returns>A ligação; erro 400 se o URL não for absoluto http ou https, o texto for longo ou houver mais de 5 ligações.</returns>
+    /// <returns>A ligação; erro 400 se o URL não for absoluto http ou https, o texto for longo ou já houver 5 ligações; erro 409 se outro pedido simultâneo gravou primeiro.</returns>
     Task<Resultado<LigacaoPerfil>> AdicionarLigacaoAsync(
         Guid utilizadorId,
         string? url,

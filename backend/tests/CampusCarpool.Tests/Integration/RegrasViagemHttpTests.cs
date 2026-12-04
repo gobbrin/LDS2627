@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using CampusCarpool.Domain.Entities;
+using CampusCarpool.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -24,7 +26,7 @@ public sealed class RegrasViagemHttpTests : IDisposable
         "/api/v1/viagens",
         new { origem = "Porto", destino = "Braga", partidaEm, lugares = 3 });
 
-    // Muda os lugares da viagem; devolve a resposta inteira para o teste de erro ler o corpo { erro } (BE-09).
+    // Muda os lugares da viagem; devolve a resposta inteira para o teste de erro ler o corpo { erro } (I112).
     private Task<HttpResponseMessage> EditarLugaresAsync(Guid viagemId, int lugares) => _condutor.PutAsJsonAsync(
         $"/api/v1/viagens/{viagemId}",
         new { partidaEm = DateTime.UtcNow.AddDays(2), lugares });
@@ -86,5 +88,55 @@ public sealed class RegrasViagemHttpTests : IDisposable
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
         var partida = _app.NaBaseDeDados(db => db.Viagens.AsNoTracking().Single()).PartidaEm;
         Assert.Equal(new DateTime(ano, mes, 1, hora, 0, 0), partida);
+    }
+
+    // Notificações «Alteração da viagem» já registadas (para todos os destinatários).
+    private int NotificacoesDeAlteracao() =>
+        _app.NaBaseDeDados(db => db.Notificacoes.Count(n => n.Tipo == TipoNotificacao.AlteracaoViagem));
+
+    /// <summary>
+    /// RF-F006-04 (RC22-01): guardar com os mesmos dados (o corpo completo que o web e o mobile enviam) responde 204
+    /// e não avisa o passageiro aceite; mudar os lugares avisa-o uma vez.
+    /// </summary>
+    [Fact]
+    public async Task I112_135_GuardarSemMudancas_NaoNotificaOsAceites()
+    {
+        var viagemId = await AplicacaoReal.CriarViagemAsync(_condutor, lugares: 3);
+        using (var passageiro = _app.ClienteDe(_app.CriarUtilizador("Ana")))
+            await AplicacaoReal.AceitarAsync(_condutor, await AplicacaoReal.PedirParticipacaoAsync(passageiro, viagemId));
+        int antes = NotificacoesDeAlteracao();
+
+        // Os dados atuais, lidos como os clientes os leem (GET /viagens/{id}).
+        using var detalhe = JsonDocument.Parse(await _condutor.GetStringAsync($"/api/v1/viagens/{viagemId}"));
+        var raiz = detalhe.RootElement;
+        var mesmosDados = new
+        {
+            origem = raiz.GetProperty("origem").GetString(),
+            destino = raiz.GetProperty("destino").GetString(),
+            partidaEm = raiz.GetProperty("partidaEm").GetString(),
+            lugares = raiz.GetProperty("lugaresOferecidos").GetInt32(),
+        };
+
+        using (var semMudancas = await _condutor.PutAsJsonAsync($"/api/v1/viagens/{viagemId}", mesmosDados))
+            Assert.Equal(HttpStatusCode.NoContent, semMudancas.StatusCode);
+        Assert.Equal(antes, NotificacoesDeAlteracao());
+
+        using (var comMudanca = await _condutor.PutAsJsonAsync($"/api/v1/viagens/{viagemId}", mesmosDados with { lugares = 4 }))
+            Assert.Equal(HttpStatusCode.NoContent, comMudanca.StatusCode);
+        Assert.Equal(antes + 1, NotificacoesDeAlteracao());
+    }
+
+    /// <summary>RF-F002-03 (RC22-16): os limites 1 e 8 lugares são aceites (0 e 9 recusados noutros testes).</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(8)]
+    public async Task I112_136_LugaresNosLimites_SaoAceites(int lugares)
+    {
+        using var resposta = await _condutor.PostAsJsonAsync(
+            "/api/v1/viagens",
+            new { origem = "Porto", destino = "Braga", partidaEm = DateTime.UtcNow.AddDays(1), lugares });
+
+        Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
+        Assert.Equal(lugares, _app.NaBaseDeDados(db => db.Viagens.AsNoTracking().Single()).LugaresOferecidos);
     }
 }

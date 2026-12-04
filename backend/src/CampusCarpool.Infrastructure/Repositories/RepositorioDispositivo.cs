@@ -37,6 +37,7 @@ public sealed class RepositorioDispositivo(CampusCarpoolDbContext db) : IReposit
         }
     }
 
+    // Associa o dispositivo ao utilizador indicado (mesmo que antes fosse de outra conta), reativa-o e grava (RF-F006-10).
     private async Task AtribuirAsync(Dispositivo dispositivo, Guid utilizadorId, CancellationToken ct)
     {
         dispositivo.UtilizadorId = utilizadorId;
@@ -46,8 +47,9 @@ public sealed class RepositorioDispositivo(CampusCarpoolDbContext db) : IReposit
     /// <inheritdoc />
     public async Task DesativarAsync(Guid utilizadorId, string token, CancellationToken ct)
     {
+        // Só marca; a gravação é de quem chama (RC26-C2).
         var d = await db.Dispositivos.SingleOrDefaultAsync(x => x.UtilizadorId == utilizadorId && x.Token == token, ct);
-        if (d is not null) { d.Ativo = false; await db.SaveChangesAsync(ct); }
+        if (d is not null) d.Ativo = false;
     }
     /// <inheritdoc />
     public async Task DesativarTokenInvalidoAsync(string token, CancellationToken ct)

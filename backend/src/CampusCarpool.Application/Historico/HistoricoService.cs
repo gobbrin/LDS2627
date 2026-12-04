@@ -9,7 +9,7 @@ namespace CampusCarpool.Application.Historico;
 /// As viagens aparecem em qualquer estado, incluindo as ativas futuras (RF-F009-02, RF-F009-03, D-029): o separador
 /// Viagens junta as do condutor e aquelas em que o passageiro chegou a ser aceite; os pedidos nunca aceites ficam só
 /// no separador Pedidos. As consultas correm uma a seguir à outra, porque partilham o contexto do pedido.
-/// O repositório devolve entidades; as respostas montam-se aqui, com os estados em texto (BE-07).
+/// O repositório devolve entidades; as respostas montam-se aqui, com os estados em texto (I112).
 /// </remarks>
 public sealed class HistoricoService(IRepositorioHistorico historico) : IHistoricoService
 {
@@ -82,6 +82,7 @@ public sealed class HistoricoService(IRepositorioHistorico historico) : IHistori
         pedido.Recolha,
         pedido.Destino);
 
+    // Converte a notificação guardada numa entrada do histórico, preservando o tipo e a data de leitura (RF-F009-05).
     private static NotificacaoHistorico NotificacaoDoHistorico(Notificacao notificacao) => new(
         notificacao.Id,
         notificacao.ViagemId,

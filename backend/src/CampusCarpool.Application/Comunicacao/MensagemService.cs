@@ -12,7 +12,7 @@ public sealed class MensagemService(
     INotificacaoService notificacaoService,
     IUnidadeDeTrabalho unidadeDeTrabalho) : IMensagemService
 {
-    /// <summary>Mensagens por página da conversa, quando o cliente não indica o tamanho (BE-13).</summary>
+    /// <summary>Mensagens por página da conversa, quando o cliente não indica o tamanho (I112).</summary>
     public const int TamanhoPorOmissao = 50;
 
     /// <inheritdoc />
@@ -26,12 +26,11 @@ public sealed class MensagemService(
         if (string.IsNullOrWhiteSpace(conteudo) || conteudo.Trim().Length > Mensagem.TamanhoMaximoConteudo)
             return new Erro(TipoErro.DadosInvalidos, "A mensagem deve conter entre 1 e 1000 caracteres.");
 
-        // O remetente vem do token: a conta existe e está confirmada, porque o login recusa as outras (BE-24).
-        // Lê-se só pelo nome, para a notificação.
-        var remetente = await repositorioUtilizadores.ObterPorIdAsync(remetenteId, ct);
-
-        if (remetente is null)
-            return new Erro(TipoErro.DadosInvalidos, "O remetente não existe.");
+        // Pré-condição: o remetente vem do token, por isso a conta existe e está confirmada (o login recusa as outras e
+        // as contas não se apagam; I112). Lê-se só pelo nome, para a notificação. Se faltar, é um erro inesperado
+        // (500 pelo GlobalExceptionHandler), não um erro previsto do cliente (RC25-C2).
+        var remetente = await repositorioUtilizadores.ObterPorIdAsync(remetenteId, ct)
+            ?? throw new InvalidOperationException("O remetente do token não existe.");
 
         var destinatario = await repositorioUtilizadores.ObterPorIdAsync(destinatarioId, ct);
 
@@ -108,7 +107,7 @@ public sealed class MensagemService(
 
         IReadOnlyDictionary<Guid, string> nomes = await repositorioUtilizadores.ObterNomesAsync(outrosIds, ct);
 
-        // O resumo monta-se aqui, não no repositório (BE-07).
+        // O resumo monta-se aqui, não no repositório (I112).
         var conversas = new List<ResumoConversa>();
 
         foreach (Mensagem mensagem in daPagina)
@@ -124,6 +123,7 @@ public sealed class MensagemService(
     private static Guid Interlocutor(Mensagem mensagem, Guid utilizadorId) =>
         mensagem.RemetenteId == utilizadorId ? mensagem.DestinatarioId : mensagem.RemetenteId;
 
+    // Converte a mensagem guardada no item da conversa, com remetente, destinatário, texto e hora de envio.
     private static MensagemIndividual Dto(Mensagem mensagem) => new(
         mensagem.Id,
         mensagem.RemetenteId,

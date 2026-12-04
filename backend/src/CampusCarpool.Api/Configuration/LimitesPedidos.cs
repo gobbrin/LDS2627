@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using CampusCarpool.Api.Controllers;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace CampusCarpool.Api.Configuration;
 
@@ -24,16 +26,30 @@ public static class LimitesPedidos
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            options.OnRejected = (contexto, ct) => new ValueTask(contexto.HttpContext.Response.WriteAsJsonAsync(
-                new CorpoErro("Demasiados pedidos. Aguarda um minuto e tenta novamente."), ct));
+            options.OnRejected = ResponderDemasiadosPedidos;
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 Limite(context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? Ip(context), PedidosPorMinuto));
             options.AddPolicy(Autenticacao, context => Limite(Ip(context), PedidosAutenticacaoPorMinuto));
         });
 
+    /// <summary>
+    /// Resposta 429: o corpo <c>{ erro }</c> e, quando o limitador o sabe, o cabeçalho <c>Retry-After</c> com os segundos
+    /// que faltam para a janela recomeçar (RC28-02; com janela fixa, pode ser menos de um minuto).
+    /// </summary>
+    private static ValueTask ResponderDemasiadosPedidos(OnRejectedContext contexto, CancellationToken ct)
+    {
+        if (contexto.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan esperar))
+            contexto.HttpContext.Response.Headers.RetryAfter = ((int)Math.Ceiling(esperar.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+
+        return new ValueTask(contexto.HttpContext.Response.WriteAsJsonAsync(
+            new CorpoErro("Demasiados pedidos. Aguarda um minuto e tenta novamente."), ct));
+    }
+
+    // Extrai do pedido o IP usado pelo limitador. Os pedidos sem IP partilham a chave «desconhecido».
     private static string Ip(HttpContext context) =>
         context.Connection.RemoteIpAddress?.ToString() ?? "desconhecido";
 
+    // Cria para a chave indicada um limite de pedidos por minuto. Ao esgotar a quota, os pedidos são recusados sem fila.
     private static RateLimitPartition<string> Limite(string chave, int pedidos) =>
         RateLimitPartition.GetFixedWindowLimiter(chave, _ => new FixedWindowRateLimiterOptions
         {

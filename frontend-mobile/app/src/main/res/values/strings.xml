@@ -15,7 +15,6 @@
     <string name="ja_tenho_conta">Já tenho conta</string>
     <string name="titulo_registo">Cria a tua conta</string>
     <string name="verifica_email">Verifica o teu email</string>
-    <string name="falta_confirmacao">Falta a confirmação</string>
     <string name="ir_para_entrada">Ir para a entrada</string>
     <string name="titulo_confirmacao">Confirmar conta</string>
     <string name="confirmar_conta">Confirmar conta</string>
@@ -32,6 +31,7 @@
     <string name="perfil_publico">Perfil público</string>
     <string name="ver_perfil_publico">Ver o meu perfil público</string>
     <string name="perfil_nao_encontrado">Este perfil não foi encontrado.</string>
+    <string name="enviar_mensagem">Enviar mensagem</string>
     <string name="perfil_atualizado">Perfil atualizado.</string>
     <string name="editar_perfil">Editar perfil</string>
     <string name="campo_curso">Curso</string>
@@ -47,6 +47,7 @@
     <string name="adicionar_ligacao">Adicionar ligação</string>
     <string name="remover">Remover</string>
     <string name="remover_ligacao_pergunta">Remover esta ligação?</string>
+    <string name="remover_ligacao">Remover %1$s</string>
     <string name="maximo_ligacoes">Atingiste o máximo de ligações (%1$d). Remove uma para acrescentar outra.</string>
     <string name="a_entrar">A entrar…</string>
     <string name="a_carregar">A carregar…</string>
@@ -57,25 +58,39 @@
     <string name="voltar">Voltar</string>
     <string name="sem_perfil">Não foi possível carregar o perfil.</string>
     <string name="nao_indicado">Não indicado</string>
+    <string name="nao_indicada">Não indicada</string>
     <string name="sem_avaliacoes">Sem avaliações</string>
     <string name="curso">Curso: %1$s</string>
     <string name="instituicao">Instituição: %1$s</string>
-    <string name="avaliacao">Classificação: %1$.1f / 5</string>
+    <string name="avaliacao">Classificação: %1$s / 5 (%2$s)</string>
+    <plurals name="total_avaliacoes">
+        <item quantity="one">%1$d avaliação</item>
+        <item quantity="other">%1$d avaliações</item>
+    </plurals>
     <string name="minhas_viagens">As minhas viagens</string>
     <string name="a_carregar_viagens">A carregar as tuas viagens…</string>
     <string name="sem_viagens">Ainda não tens viagens ativas.</string>
     <string name="criar_viagem">Criar viagem</string>
     <string name="a_criar_viagem">A criar a viagem…</string>
     <string name="gerir_viagem">Gerir viagem</string>
-    <string name="gerir_viagem_de">Gerir a viagem de %1$s para %2$s</string>
+    <string name="gerir_viagem_de">Gerir viagem de %1$s para %2$s</string>
     <string name="a_carregar_viagem">A carregar a viagem…</string>
     <string name="voltar_as_viagens">Voltar às minhas viagens</string>
     <string name="percurso_valor">%1$s → %2$s</string>
+    <!-- O que o TalkBack lê no lugar da seta (RC22-12). -->
+    <string name="percurso_falado">De %1$s para %2$s</string>
     <string name="estado_valor">Estado: %1$s</string>
     <string name="partida_valor">Partida: %1$s</string>
     <string name="rota_valor">Rota: %1$s</string>
+    <string name="rota_guardada">Rota guardada</string>
+    <string name="rota_indisponivel">Rota indisponível: %1$s Podes alterar a hora e os lugares na mesma.</string>
+    <!-- Numa viagem que já não é alterável, sem o convite a alterar (RC22-11). -->
+    <string name="rota_indisponivel_sem_alteracao">Rota indisponível: %1$s</string>
+    <string name="a_carregar_rota">A carregar a rota…</string>
+    <string name="ver_nova_rota">Ver nova rota</string>
+    <string name="a_calcular_rota">A calcular a rota…</string>
+    <string name="nova_rota">Nova rota (pré-visualização, ainda não gravada)</string>
     <string name="lugares_de">Lugares disponíveis: %1$d de %2$d</string>
-    <string name="lugares_disponiveis">Lugares disponíveis: %1$d</string>
     <string name="estado_ativa">Ativa</string>
     <string name="estado_indisponibilizada">Indisponibilizada</string>
     <string name="estado_concluida">Concluída</string>
@@ -100,4 +115,9 @@
     <string name="sim_indisponibilizar">Sim, indisponibilizar</string>
     <string name="a_indisponibilizar">A indisponibilizar…</string>
     <string name="nao">Não</string>
+    <string name="pedidos_passageiros_avisos">Pedidos, passageiros e avisos</string>
+    <string name="concluir_viagem">Concluir viagem</string>
+    <string name="concluir_pergunta">A viagem passa a concluída, os pedidos pendentes são cancelados e os participantes podem avaliar-se. Confirmas?</string>
+    <string name="sim_concluir">Sim, concluir</string>
+    <string name="a_concluir">A concluir…</string>
 </resources>

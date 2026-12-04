@@ -33,6 +33,12 @@ public interface IRepositorioParticipacoes
     /// <remarks>RF-F004-06. O índice único filtrado <c>(ViagemId, PassageiroId)</c> garante o mesmo na BD (I038).</remarks>
     Task<bool> ExisteAtivaAsync(Guid viagemId, Guid passageiroId, CancellationToken ct);
 
+    /// <summary>
+    /// Obtém a participação pendente ou aceite do passageiro na viagem, só para leitura, ou <c>null</c> se não houver.
+    /// </summary>
+    /// <remarks>Usada no detalhe da viagem (<c>minhaParticipacao</c>, I112); a mesma regra de RF-F004-06.</remarks>
+    Task<Participacao?> ObterAtivaAsync(Guid viagemId, Guid passageiroId, CancellationToken ct);
+
     /// <summary>Indica se o passageiro tem algum pedido na viagem, em qualquer estado.</summary>
     Task<bool> ExistePedidoAsync(Guid viagemId, Guid passageiroId, CancellationToken ct);
 
@@ -46,11 +52,11 @@ public interface IRepositorioParticipacoes
     Task<IReadOnlyList<Participacao>> ListarAtivasParaAlterarAsync(Guid viagemId, CancellationToken ct);
 
     /// <summary>Lista as participações aceites de uma viagem, pela ordem de aceitação, com o passageiro carregado.</summary>
-    /// <remarks>Sem seguimento. Devolve as entidades; a resposta da API monta-se no serviço (BE-07).</remarks>
+    /// <remarks>Sem seguimento. Devolve as entidades; a resposta da API monta-se no serviço (I112).</remarks>
     Task<IReadOnlyList<Participacao>> ListarPassageirosAceitesAsync(Guid viagemId, CancellationToken ct);
 
     /// <summary>Lista os pedidos pendentes de uma viagem, do mais antigo para o mais recente, com o passageiro carregado.</summary>
-    /// <remarks>Sem seguimento. Devolve as entidades; a resposta da API monta-se no serviço (BE-07).</remarks>
+    /// <remarks>Sem seguimento. Devolve as entidades; a resposta da API monta-se no serviço (I112).</remarks>
     Task<IReadOnlyList<Participacao>> ListarPedidosPendentesAsync(Guid viagemId, CancellationToken ct);
 
     /// <summary>Grava um pedido novo.</summary>

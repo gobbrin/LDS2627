@@ -34,7 +34,7 @@ public sealed class AutenticacaoController(
 
     /// <summary>Cria uma conta por confirmar e envia a ligação de confirmação (RF-F001-02 a RF-F001-06).</summary>
     /// <returns>
-    /// 202 conta criada e email da confirmação em envio (segundo plano, BE-12); 400 dados inválidos ou email não
+    /// 202 conta criada e email da confirmação em envio (segundo plano, I112); 400 dados inválidos ou email não
     /// académico (RF-F001-03); 409 email já registado (RF-F001-04).
     /// </returns>
     [AllowAnonymous, HttpPost("registo"), EnableRateLimiting(LimitesPedidos.Autenticacao)]
@@ -90,7 +90,7 @@ public sealed class AutenticacaoController(
     /// <summary>
     /// Termina a sessão: revoga o token atual, que deixa de ser aceite (401) até expirar
     /// (RF-F001-12, DEF-BE-004), desativa o dispositivo indicado, sem afetar os outros (RF-F006-18, D-020), e fecha
-    /// as ligações ao hub abertas com o mesmo token (BE-18). Devolve 204; sem token válido, 401.
+    /// as ligações ao hub abertas com o mesmo token (I112). Devolve 204; sem token válido, 401.
     /// </summary>
     [Authorize, HttpPost("logout")]
     public async Task<IActionResult> TerminarSessao(
@@ -108,7 +108,7 @@ public sealed class AutenticacaoController(
 
         await autenticacao.TerminarSessaoAsync(jti, expiraEm, utilizadorId, input?.TokenDispositivo, ct);
 
-        // RNF-SEG-03, BE-18: as ligações ao hub abertas com este token deixam logo de receber eventos.
+        // RNF-SEG-03, I112: as ligações ao hub abertas com este token deixam logo de receber eventos.
         ligacoesHub.FecharDaSessao(jti);
 
         return NoContent();
@@ -121,7 +121,7 @@ public sealed class AutenticacaoController(
     /// </summary>
     /// <remarks>
     /// Conta para o limite global de 100 pedidos por minuto. A ligação entra com este token: fecha no fim de sessão
-    /// (BE-18) e quando o token expira, como antes.
+    /// (I112) e quando o token expira, como antes.
     /// </remarks>
     /// <returns>
     /// 200 <c>{ bilhete, expiraEm }</c>; 401 sem sessão, sem corpo; 503 se o servidor já guarda o máximo de bilhetes por

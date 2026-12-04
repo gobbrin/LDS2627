@@ -70,7 +70,7 @@ public static class ClienteDoHub
             })
             .Build();
 
-        // R5: os limites do próprio cliente passam a ser a espera máxima dos testes (máquina carregada).
+        // Os limites do próprio cliente passam a ser a espera máxima dos testes (máquina carregada).
         ligacao.HandshakeTimeout = AplicacaoReal.EsperaMaxima;
         ligacao.ServerTimeout = AplicacaoReal.EsperaMaxima;
 

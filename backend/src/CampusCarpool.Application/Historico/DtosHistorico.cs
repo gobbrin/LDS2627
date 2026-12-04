@@ -25,8 +25,8 @@ public sealed record ViagemHistorico(
 /// <param name="ViagemId">Viagem pedida.</param>
 /// <param name="Origem">Origem da viagem.</param>
 /// <param name="Destino">Destino da viagem.</param>
-/// <param name="PartidaEm">Partida da viagem (ordenação, RF-F009-06).</param>
-/// <param name="CriadoEm">Data do pedido.</param>
+/// <param name="PartidaEm">Partida da viagem (só informação).</param>
+/// <param name="CriadoEm">Data do pedido; a lista ordena-se por ela, da mais recente para a mais antiga (RF-F009-06).</param>
 /// <param name="Estado">Estado do pedido (nome de <c>EstadoParticipacao</c>).</param>
 /// <param name="PontoRecolha">Recolha proposta pelo passageiro; <c>null</c> se ficou a origem da viagem (AD-003 §6).</param>
 /// <param name="PontoDestino">Destino proposto pelo passageiro; <c>null</c> se ficou o destino da viagem.</param>

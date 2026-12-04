@@ -3,14 +3,19 @@ using CampusCarpool.Application.Comum;
 namespace CampusCarpool.Application.Rotas;
 
 /// <summary>
-/// Único sítio onde se chama o Serviço de Mapas (OpenRouteService): aplica o limite de tempo de P-19 e traduz as
-/// falhas em erros previstos (RF-F008-12).
+/// Sítio por onde a Application chama o Serviço de Mapas (<c>IServicoMapasRotas</c>: geocodificação, rota e matriz):
+/// aplica o limite de tempo de P-19 e traduz as falhas em erros previstos (RF-F008-12).
 /// </summary>
+/// <remarks>
+/// O fornecedor escolhe-se na Infrastructure (<c>ServicoMapasComReserva</c>, D-5): a HERE é a principal e o
+/// OpenRouteService a reserva. A linha do mapa (<c>IServicoGeometriaRotas</c>) pede-se fora daqui, no
+/// <c>RotaService</c>, sem contar para os 10 s (I112).
+/// </remarks>
 internal static class ChamadaMapas
 {
     /// <summary>
     /// P-19: «se o serviço não responder em 10 segundos, considera-se indisponível». O limite vale para a operação
-    /// inteira (por exemplo, duas geocodificações e uma rota), não para cada pedido HTTP (BE-11).
+    /// inteira (por exemplo, duas geocodificações e uma rota), não para cada pedido HTTP (I112).
     /// </summary>
     public static readonly TimeSpan Limite = TimeSpan.FromSeconds(10);
 

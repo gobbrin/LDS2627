@@ -23,3 +23,9 @@ export interface Sessao {
 export interface SessaoAtual {
   id: string;
 }
+
+/** Resposta de `POST /autenticacao/bilhete-hub`: bilhete de uso único, válido 30 segundos. */
+export interface BilheteHub {
+  bilhete: string;
+  expiraEm: string;
+}
