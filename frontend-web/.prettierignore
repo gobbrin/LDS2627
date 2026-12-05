@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+.angular/
+package-lock.json
+e2e/resultados/
+e2e/anfitriao/bin/
+e2e/anfitriao/obj/

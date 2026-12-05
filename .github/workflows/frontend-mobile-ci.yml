@@ -1,0 +1,207 @@
+name: CampusCarpool Frontend Mobile CI
+
+on:
+  workflow_call:
+    outputs:
+      # I095: «sim» só quando os testes de sistema mobile chegaram ao fim e passaram em cada versão do
+      # Android prevista: a API 36 sempre e, num lançamento manual, também a API 29. O gate do sistema
+      # completo (sistema-ci.yml) exige este valor, porque um job saltado não conta como falha no
+      # resultado de um workflow chamado (como na web). Cada versão tem a sua marca (api36, api29),
+      # escrita só pelo passo que confirmou a suite dessa versão.
+      testes_sistema:
+        description: '«sim» se os testes de sistema mobile correram e passaram em cada API prevista'
+        value: >-
+          ${{ jobs.sistema-mobile.outputs.api36 == 'sim'
+          && (github.event_name != 'workflow_dispatch' || jobs.sistema-mobile.outputs.api29 == 'sim')
+          && 'sim' || 'nao' }}
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend-mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Instalar o Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" > /dev/null
+      - run: chmod +x gradlew
+      # Testes dos scripts Python dos testes de sistema (registo I098 e confirmação dos testes previstos).
+      - run: python3 e2e/teste_scripts.py
+      # O check do app e do core corre os testes e falha abaixo de 80 % de linhas (QG-10 e QG-11).
+      # Análise estática (I094): ktlint nos dois módulos e Android lint no app e no core, sem avisos.
+      - run: ./gradlew --console=plain :core:check :core:lint :app:ktlintCheck :app:verificarCoberturaApp :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: m4-frontend-mobile-${{ github.sha }}
+          path: |
+            frontend-mobile/core/build/reports
+            frontend-mobile/app/build/reports
+            frontend-mobile/app/build/outputs/apk/debug
+          if-no-files-found: warn
+
+  # I095: testes de sistema automáticos do frontend mobile (I092) num emulador Android, contra o anfitrião
+  # de teste da web (API real com SQLite em memória e serviços externos falsos, sem chaves nem rede).
+  # Só corre se o job anterior passou (needs). Tudo passa pelo e2e/correr.sh, o mesmo script da execução
+  # local; ver frontend-mobile/e2e/README.md, «Na pipeline».
+  sistema-mobile:
+    name: Testes de sistema mobile (Android API ${{ matrix.android }})
+    needs: frontend-mobile
+    runs-on: ubuntu-latest
+    # A suite demora cerca de 24 minutos numa máquina local; o resto é instalação, compilação e arranque.
+    timeout-minutes: 90
+    strategy:
+      # Num lançamento manual, uma falha numa versão não cancela a outra.
+      fail-fast: false
+      matrix:
+        # API 36 (Android 16, o targetSdk da app) em todos os PR e pushes. O Android 10 (API 29, o minSdk;
+        # TSM-065) só num lançamento manual: deste workflow ou do sistema-ci.yml («Run workflow»), porque
+        # num workflow chamado o github.event_name é o do workflow que o chamou.
+        android: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '[36, 29]' || '[36]') }}
+    # Uma marca por versão do Android: numa matriz, as saídas de todas as variantes juntam-se.
+    outputs:
+      api36: ${{ steps.sistema.outputs.api36 }}
+      api29: ${{ steps.sistema.outputs.api29 }}
+    defaults:
+      run:
+        working-directory: frontend-mobile
+    env:
+      # Lidas pelo e2e/correr.sh (ver o cabeçalho do script).
+      AVD: ci
+      # O swangle_indirect da máquina local não está provado no runner; swiftshader_indirect é o modo
+      # gráfico por software habitual nos runners Linux do GitHub.
+      GPU_EMULADOR: swiftshader_indirect
+      # Arranque a frio, sem GPU: pode demorar mais do que na máquina local. Prazo único para o emulador
+      # aparecer no adb e o Android acabar de arrancar.
+      LIMITE_ARRANQUE_S: '600'
+      # Na pipeline o Gradle pode descarregar dependências (localmente corre sempre --offline).
+      GRADLE_COM_REDE: '1'
+      IMAGEM: system-images;android-${{ matrix.android }};google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v5
+      # O emulador precisa do KVM: o runner tem-no, mas só fica acessível ao utilizador do runner com
+      # esta regra do udev.
+      - name: Dar acesso ao KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          # O «trigger» é assíncrono: esperar que a regra seja aplicada antes de testar o acesso.
+          sudo udevadm settle
+          # Diagnóstico: mostra se o dispositivo existe e com que permissões.
+          ls -l /dev/kvm || true
+          if [ ! -w /dev/kvm ]; then
+            echo "Sem acesso ao /dev/kvm: o emulador não arranca neste runner."
+            exit 1
+          fi
+      # O emulador exige cerca de 7,4 GB livres para a partição de dados e o runner traz menos do que
+      # isso. Apagam-se ferramentas pré-instaladas que este job não usa (NDK, Haskell, Swift, CodeQL e
+      # imagens Docker); o .NET, o Java e o SDK do Android ficam. O «df» mostra o espaço antes e depois.
+      - name: Libertar disco no runner
+        run: |
+          df -h /
+          sudo rm -rf "$ANDROID_HOME/ndk" /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force > /dev/null
+          df -h /
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v5
+      # O anfitrião de teste usa o projeto de testes do backend: o mesmo SDK do backend.
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+      # Pacotes oficiais pelo sdkmanager do runner, sem actions de terceiros: emulador, adb e a imagem
+      # Google APIs x86_64 da versão desta corrida.
+      - name: Instalar o emulador e a imagem do Android
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" \
+            "platforms;android-36" "build-tools;35.0.0" "$IMAGEM" > /dev/null
+      # Emulador com o ecrã e o teclado do AVD local (Pixel 9: 1080 x 2424, 420 dpi; teclado físico, para
+      # o teclado do ecrã não tapar botões) e 2 GB de memória, como na máquina local. Parte do perfil
+      # pixel_6, que depende das cmdline-tools/latest instaladas no runner: se faltar, o passo falha e
+      # lista os perfis disponíveis. O ecrã acerta-se a seguir.
+      - name: Criar o emulador
+        run: |
+          # Fixar a pasta dos AVD: no runner o avdmanager pode usar outra (por exemplo ~/.config/.android),
+          # e o emulador dos passos seguintes tem de procurar na mesma.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          if ! echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force \
+            -n "$AVD" -k "$IMAGEM" -d pixel_6; then
+            echo "Não foi possível criar o AVD com o perfil pixel_6. Perfis disponíveis:"
+            "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list device -c
+            exit 1
+          fi
+          CONFIG="$ANDROID_AVD_HOME/$AVD.avd/config.ini"
+          if [ ! -f "$CONFIG" ]; then
+            echo "Falta o $CONFIG. AVD conhecidos:"
+            "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" list avd
+            exit 1
+          fi
+          sed -i '/^hw.lcd.width=/d;/^hw.lcd.height=/d;/^hw.lcd.density=/d;/^hw.keyboard=/d;/^hw.ramSize=/d' "$CONFIG"
+          printf '%s\n' hw.lcd.width=1080 hw.lcd.height=2424 hw.lcd.density=420 hw.keyboard=yes \
+            hw.ramSize=2048 >> "$CONFIG"
+      # Compilar antes, em passos próprios: um erro de compilação aparece aqui e o correr.sh só instala.
+      # O anfitrião compila a partir de backend/, para o dotnet escolher o SDK do backend/global.json
+      # (fora dessa pasta o runner pode escolher outro SDK instalado, como o .NET 11).
+      - name: Compilar o anfitrião de teste
+        working-directory: backend
+        run: dotnet build ../frontend-web/e2e/anfitriao/AnfitriaoTestes.csproj
+      # O APK de release compila-se também aqui, antes do emulador, numa chamada própria e sem
+      # -PcampusApiUrl (a release recusa HTTP). O sha256 dele vai em APK_RELEASE_SHA256: as
+      # verificações estáticas, no fim do correr.sh, verificam esse mesmo APK sem o recompilar (CI
+      # 47236117854: o runner foi parado a meio do assembleRelease feito com o emulador ligado). No
+      # fim termina-se o daemon do Gradle (--stop) e o do Kotlin, que o --stop não para (até 2 GB
+      # cada, gradle.properties), para não ficarem a ocupar memória ao lado do emulador.
+      - name: Compilar a app e os testes para o emulador
+        run: |
+          bash gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest \
+            -PcampusApiUrl=http://10.0.2.2:5100/api/v1/
+          bash gradlew --console=plain :app:assembleRelease
+          # Sem o APK, o sha256sum falha e o passo também (o shell do passo corre com -e).
+          SOMA="$(sha256sum app/build/outputs/apk/release/app-release-unsigned.apk)"
+          echo "APK_RELEASE_SHA256=${SOMA%% *}" >> "$GITHUB_ENV"
+          bash gradlew --stop || true
+          pkill -f '[K]otlinCompileDaemon' || true
+      # Execução completa, sem argumentos, nas duas versões: o correr.sh confirma que o emulador tem a API
+      # desta corrida e que cada teste previsto correu e passou (todos na API 36; na API 29 todos menos o
+      # TSM-054, que retira a autorização de notificações, que só existe a partir do Android 13). Na API
+      # 36 corre também as verificações estáticas e o registo I098. A marca desta API só se escreve se o
+      # correr.sh acabou com sucesso (o passo para no primeiro erro).
+      - name: Correr os testes de sistema
+        id: sistema
+        env:
+          API_ESPERADA: ${{ matrix.android }}
+        run: |
+          bash e2e/correr.sh
+          echo "api${{ matrix.android }}=sim" >> "$GITHUB_OUTPUT"
+      # O repositório é público: publica-se só e2e/artefacto, que o script prepara com os registos
+      # mascarados e verificados (sem tokens nem chaves; ver o cabeçalho do script). Corre também com
+      # falha; se um ficheiro ainda tiver um possível token, fica de fora e o passo falha.
+      - name: Preparar o artefacto sem tokens
+        if: always()
+        run: bash e2e/preparar-artefacto.sh
+      # Registo I098 (CSV), verificações estáticas e, mascarados, a saída do am instrument, o logcat
+      # (comprimido), os registos do emulador e do anfitrião e o diagnóstico de um bloqueio.
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: m4-frontend-mobile-sistema-api${{ matrix.android }}-${{ github.sha }}
+          path: frontend-mobile/e2e/artefacto
+          if-no-files-found: warn

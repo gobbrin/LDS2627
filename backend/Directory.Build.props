@@ -1,0 +1,20 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisMode>Recommended</AnalysisMode>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
+    <!-- AE-03: o acoplamento de classe (CA1506) é só informação; aparece como aviso, mas não falha o build. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);CA1506</WarningsNotAsErrors>
+    <!-- NU1900: o NuGet não consegue ler a lista de vulnerabilidades sem rede. Fica como aviso, para o
+         restore e o build funcionarem offline (na defesa); na CI (CI=true) continua a ser erro. -->
+    <WarningsNotAsErrors Condition="'$(CI)' != 'true'">$(WarningsNotAsErrors);NU1900</WarningsNotAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Limites das métricas: complexidade CA1502 (I112), 15 por método; acoplamento CA1506 (AE-03), 60 tipos. -->
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" />
+  </ItemGroup>
+</Project>

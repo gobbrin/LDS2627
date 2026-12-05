@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release: só HTTPS. O texto claro para o emulador e o localhost está só na variante debug
+     (src/debug/res/xml), RC28-17. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>

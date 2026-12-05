@@ -1,0 +1,43 @@
+name: CampusCarpool Sistema Completo
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sistema-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  backend:
+    uses: ./.github/workflows/backend-ci.yml
+  web:
+    uses: ./.github/workflows/frontend-web-ci.yml
+  mobile:
+    uses: ./.github/workflows/frontend-mobile-ci.yml
+  gate-sistema:
+    name: Gate do sistema completo
+    needs: [backend, web, mobile]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      # Falha se algum componente falhou, foi cancelado ou saltado (resultado diferente de success).
+      # WEB_SISTEMA (I095): os testes de sistema web têm de ter corrido até ao fim; um job saltado dentro do
+      # workflow web não muda o resultado «success» desse workflow, por isso confirma-se à parte.
+      # MOBILE_SISTEMA (I095): o mesmo para os testes de sistema mobile no emulador. O workflow mobile só
+      # dá «sim» se a API 36 e, num lançamento manual, também o Android 10 (API 29) confirmaram cada teste
+      # previsto (uma corrida filtrada, com 0 testes ou com testes saltados nunca conta).
+      - name: Exigir os três componentes aprovados
+        env:
+          BACKEND: ${{ needs.backend.result }}
+          WEB: ${{ needs.web.result }}
+          WEB_SISTEMA: ${{ needs.web.outputs.testes_sistema }}
+          MOBILE: ${{ needs.mobile.result }}
+          MOBILE_SISTEMA: ${{ needs.mobile.outputs.testes_sistema }}
+        run: |
+          test "$BACKEND" = success
+          test "$WEB" = success
+          test "$WEB_SISTEMA" = sim
+          test "$MOBILE" = success
+          test "$MOBILE_SISTEMA" = sim

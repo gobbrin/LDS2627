@@ -1,0 +1,16 @@
+.gradle/
+.kotlin/
+**/build/
+local.properties
+.idea/
+*.iml
+*.jks
+*.keystore
+
+# Resultados dos testes de sistema no emulador (I092), gerados em cada execução.
+e2e/resultados/
+# Artefacto da pipeline (I095): cópia mascarada dos resultados, gerada pelo e2e/preparar-artefacto.sh.
+e2e/artefacto/
+
+# Cache do Python criado pelos scripts de e2e/
+__pycache__/

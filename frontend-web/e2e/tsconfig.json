@@ -1,0 +1,14 @@
+/* Verificação de tipos dos testes de sistema (I087), à parte da aplicação: `npm run e2e:tipos`. */
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["resultados", "anfitriao"]
+}
