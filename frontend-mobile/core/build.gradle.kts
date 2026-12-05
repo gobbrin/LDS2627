@@ -16,7 +16,7 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 dependencies {
-    api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     api("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     api("com.squareup.okhttp3:okhttp:4.12.0")
