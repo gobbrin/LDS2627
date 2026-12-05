@@ -41,7 +41,7 @@ jobs:
       # O check do app e do core corre os testes e falha abaixo de 80 % de linhas (QG-10 e QG-11).
       # Análise estática (I094): ktlint nos dois módulos e Android lint no app e no core, sem avisos.
       - run: ./gradlew --console=plain :core:check :core:lint :app:ktlintCheck :app:verificarCoberturaApp :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: m4-frontend-mobile-${{ github.sha }}
@@ -199,7 +199,7 @@ jobs:
         run: bash e2e/preparar-artefacto.sh
       # Registo I098 (CSV), verificações estáticas e, mascarados, a saída do am instrument, o logcat
       # (comprimido), os registos do emulador e do anfitrião e o diagnóstico de um bloqueio.
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: m4-frontend-mobile-sistema-api${{ matrix.android }}-${{ github.sha }}
