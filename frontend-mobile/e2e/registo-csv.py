@@ -176,6 +176,8 @@ def preencher_linhas(linhas, cenarios, previstos, desvios, evidencia):
             resultado = cenarios[cenario]
             estado, desvio = estado_e_desvio(cenario, resultado, previstos, desvios)
             linha[coluna["Resultado observado"]] = " | ".join(resultado["observacoes"])
+            print("Colunas encontradas:", coluna)
+            print("Chaves disponíveis:", list(coluna.keys()))
             linha[coluna["Estado"]] = estado
             linha[coluna["Data e hora"]] = evidencia["data"]
             linha[coluna["Executor da sessão"]] = evidencia["executor"]
