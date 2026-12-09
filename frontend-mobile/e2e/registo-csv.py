@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Registo dos cenários dos testes de sistema mobile (I098) a partir de uma execução automática (I092).
 
-Parte do modelo docs/frontend-mobile/testes-de-sistema/I098-registo-cenarios-v01.csv (as mesmas colunas e linhas,
+Parte do modelo docs/frontend-mobile/testes-de-sistema/I098-registo-cenarios-v02.csv (as mesmas colunas e linhas,
 separadas por «;») e preenche, para cada cenário, «Resultado observado», «Estado», «Data e hora», «Executor da
 sessão», «Versão / commit», «Evidência» e «Desvio / defeito». O modelo nunca é alterado.
 
@@ -37,7 +37,7 @@ from pathlib import Path
 
 MOBILE = Path(__file__).resolve().parent.parent
 RAIZ = MOBILE.parent
-MODELO = RAIZ / "docs/frontend-mobile/testes-de-sistema/I098-registo-cenarios-v01.csv"
+MODELO = RAIZ / "docs/frontend-mobile/testes-de-sistema/I098-registo-cenarios-v02.csv"
 DESVIOS = MOBILE / "e2e/desvios.csv"
 TESTES = MOBILE / "app/src/androidTest/kotlin/pt/ipca/g15/campuscarpool/sistema"
 RESULTADOS = MOBILE / "e2e/resultados"
@@ -168,7 +168,24 @@ def estado_e_desvio(cenario, resultado, previstos, desvios):
 
 def preencher_linhas(linhas, cenarios, previstos, desvios, evidencia):
     """Preenche as linhas do modelo (sem o cabeçalho) e devolve os cenários que ficaram «Por executar»."""
-    coluna = {nome: i for i, nome in enumerate(linhas[0])}
+    obrigatorias = {"ID", "Resultado observado", "Estado", "Data e hora", "Executor da sessão",
+                    "Versão / commit", "Evidência", "Desvio / defeito"}
+    if not linhas:
+        raise ValueError(f"Modelo CSV vazio: {MODELO}")
+    coluna = {nome.strip(): i for i, nome in enumerate(linhas[0])}
+    em_falta = obrigatorias - coluna.keys()
+    if em_falta:
+        raise ValueError(f"Modelo CSV incompatível: {MODELO}; colunas em falta: {', '.join(sorted(em_falta))}")
+    if len(coluna) != len(linhas[0]) or coluna["ID"] != 0:
+        raise ValueError(f"Cabeçalho CSV inválido: {MODELO}")
+    ids = [linha[0] for linha in linhas[1:] if linha]
+    if len(ids) != len(linhas) - 1 or len(ids) != len(set(ids)):
+        raise ValueError(f"Linhas vazias ou IDs duplicados no modelo: {MODELO}")
+    ausentes = (previstos.keys() | desvios.keys() | cenarios.keys()) - set(ids)
+    if ausentes:
+        raise ValueError(f"Cenários em falta no modelo: {', '.join(sorted(ausentes))}")
+    if any(len(linha) != len(linhas[0]) for linha in linhas[1:]):
+        raise ValueError(f"Número de colunas inválido numa linha do modelo: {MODELO}")
     por_executar = []
     for linha in linhas[1:]:
         cenario = linha[0]
@@ -176,8 +193,6 @@ def preencher_linhas(linhas, cenarios, previstos, desvios, evidencia):
             resultado = cenarios[cenario]
             estado, desvio = estado_e_desvio(cenario, resultado, previstos, desvios)
             linha[coluna["Resultado observado"]] = " | ".join(resultado["observacoes"])
-            print("Colunas encontradas:", coluna)
-            print("Chaves disponíveis:", list(coluna.keys()))
             linha[coluna["Estado"]] = estado
             linha[coluna["Data e hora"]] = evidencia["data"]
             linha[coluna["Executor da sessão"]] = evidencia["executor"]
@@ -209,7 +224,7 @@ def escrever(destino, linhas):
 
 def contar_estados(linhas):
     """Texto com o número de cenários por estado, por exemplo «Passou: 50, Passou com desvio: 21»."""
-    indice = linhas[0].index("Estado")
+    indice = [nome.strip() for nome in linhas[0]].index("Estado")
     contagem = {}
     for linha in linhas[1:]:
         contagem[linha[indice]] = contagem.get(linha[indice], 0) + 1
