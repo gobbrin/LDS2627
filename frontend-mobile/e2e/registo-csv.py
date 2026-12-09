@@ -2,8 +2,8 @@
 """Registo dos cenários dos testes de sistema mobile (I098) a partir de uma execução automática (I092).
 
 Parte do modelo docs/frontend-mobile/testes-de-sistema/I098-registo-cenarios-v01.csv (as mesmas colunas e linhas,
-separadas por «;») e preenche, para cada cenário, «Resultado observado», «Estado», «Data e hora», «Executor da
-sessão», «Versão / commit», «Evidência» e «Desvio / defeito». O modelo nunca é alterado.
+separadas por «;») e preenche, para cada cenário, «Resultado observado», «Estado integral», «Data/hora», «Executor»,
+«SHA / APK / backend testados», «Evidência integral» e «Defeito / severidade». O modelo nunca é alterado.
 
 Entradas:
   - a saída do `am instrument -r` (formato com uma linha por campo), que diz o resultado de cada teste;
@@ -38,6 +38,8 @@ from pathlib import Path
 MOBILE = Path(__file__).resolve().parent.parent
 RAIZ = MOBILE.parent
 MODELO = RAIZ / "docs/frontend-mobile/testes-de-sistema/I098-registo-cenarios-v01.csv"
+if not MODELO.is_file():
+    MODELO = MOBILE / "docs/testes-de-sistema/I098-registo-cenarios-v01.csv"
 DESVIOS = MOBILE / "e2e/desvios.csv"
 TESTES = MOBILE / "app/src/androidTest/kotlin/pt/ipca/g15/campuscarpool/sistema"
 RESULTADOS = MOBILE / "e2e/resultados"
@@ -169,6 +171,11 @@ def estado_e_desvio(cenario, resultado, previstos, desvios):
 def preencher_linhas(linhas, cenarios, previstos, desvios, evidencia):
     """Preenche as linhas do modelo (sem o cabeçalho) e devolve os cenários que ficaram «Por executar»."""
     coluna = {nome: i for i, nome in enumerate(linhas[0])}
+    obrigatorias = {"Resultado observado", "Estado integral", "Data/hora", "Executor",
+                    "SHA / APK / backend testados", "Evidência integral", "Defeito / severidade"}
+    em_falta = obrigatorias - coluna.keys()
+    if em_falta:
+        raise ValueError(f"Colunas em falta no CSV: {', '.join(sorted(em_falta))}")
     por_executar = []
     for linha in linhas[1:]:
         cenario = linha[0]
@@ -176,24 +183,26 @@ def preencher_linhas(linhas, cenarios, previstos, desvios, evidencia):
             resultado = cenarios[cenario]
             estado, desvio = estado_e_desvio(cenario, resultado, previstos, desvios)
             linha[coluna["Resultado observado"]] = " | ".join(resultado["observacoes"])
-            linha[coluna["Estado"]] = estado
-            linha[coluna["Data e hora"]] = evidencia["data"]
-            linha[coluna["Executor da sessão"]] = evidencia["executor"]
-            linha[coluna["Versão / commit"]] = evidencia["versao"]
+            linha[coluna["Estado integral"]] = estado
+            linha[coluna["Data/hora"]] = evidencia["data"]
+            linha[coluna["Executor"]] = evidencia["executor"]
+            if "Ambiente / dispositivo / API Android efetivos" in coluna:
+                linha[coluna["Ambiente / dispositivo / API Android efetivos"]] = evidencia.get("dispositivo", "")
+            linha[coluna["SHA / APK / backend testados"]] = evidencia["versao"]
             ficheiros = []
             if cenario in evidencia["cenarios_android"]:
                 ficheiros.append(evidencia["android"])
             if cenario in ESTATICAS_PREVISTAS and evidencia["estatica"]:
                 ficheiros.append(evidencia["estatica"])
-            linha[coluna["Evidência"]] = " | ".join(ficheiros)
-            linha[coluna["Desvio / defeito"]] = desvio
+            linha[coluna["Evidência integral"]] = " | ".join(ficheiros)
+            linha[coluna["Defeito / severidade"]] = desvio
         elif desvios.get(cenario, ("",))[0] == "Não executado":
-            linha[coluna["Estado"]] = "Não executado"
-            linha[coluna["Desvio / defeito"]] = desvios[cenario][1]
+            linha[coluna["Estado integral"]] = "Não executado"
+            linha[coluna["Defeito / severidade"]] = desvios[cenario][1]
         else:
             # Cenário sem nenhum resultado e sem desvio que o justifique.
-            linha[coluna["Estado"]] = "Por executar"
-        if linha[coluna["Estado"]] == "Por executar":
+            linha[coluna["Estado integral"]] = "Por executar"
+        if linha[coluna["Estado integral"]] == "Por executar":
             por_executar.append(cenario)
     return por_executar
 
@@ -207,7 +216,7 @@ def escrever(destino, linhas):
 
 def contar_estados(linhas):
     """Texto com o número de cenários por estado, por exemplo «Passou: 50, Passou com desvio: 21»."""
-    indice = linhas[0].index("Estado")
+    indice = linhas[0].index("Estado integral")
     contagem = {}
     for linha in linhas[1:]:
         contagem[linha[indice]] = contagem.get(linha[indice], 0) + 1
@@ -227,6 +236,7 @@ def main():
     evidencia = {
         "data": datetime.fromtimestamp(Path(instrumentacao).stat().st_mtime).strftime("%d/%m/%Y %H:%M"),
         "executor": f"Automático: am instrument, {dispositivo}",
+        "dispositivo": dispositivo,
         "versao": versao_do_codigo(),
         "android": str(Path(instrumentacao).resolve().relative_to(RAIZ)),
         "estatica": str(Path(estaticas).resolve().relative_to(RAIZ)) if estaticas else "",
